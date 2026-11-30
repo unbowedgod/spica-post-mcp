@@ -4,7 +4,7 @@ description: >
   Draft, validate, schedule, queue and track social media posts in your saved brand across connected
   accounts via Spica Post (hosted OAuth MCP server, spica-cli, @spicapost/sdk, or /v1 REST API).
   Covers brand setup, media library uploads, unified inbox (reply + moderation), auto-crossposting,
-  RSS auto-posting, WordPress publishing, Evergreen recycling, Marketing CRM, lead forms, email
+  RSS auto-posting, WordPress publishing, Evergreen recycling, Marketing CRM, audience campaign landing pages and launch kits, lead forms, email
   broadcasts & welcome sequences, conversion webhooks, branded client portals (/portal & /onboard),
   scheduled white-label reports, link pages, calendar sync and team approvals.
 last-updated: 2026-11-27
@@ -33,7 +33,7 @@ pages, tracked short links and whole-account analytics through [Spica Post](http
 Two ways to connect (pick whichever fits your environment):
 
 1. **Hosted MCP Server (OAuth, zero API key; recommended for Cursor, Claude, ChatGPT, Codex, Windsurf):**
-   `https://app.spicapost.com/mcp` (lean 39-tool default + `tools_search`/`tools_read`/`tools_run` covering all 231 tools), `?profile=core` (ultra-lean 28 tools), `?profile=links,inbox` (composable domain toolsets), or `?profile=full` (all 231 tools flat)
+   `https://app.spicapost.com/mcp` (lean 39-tool default + `tools_search`/`tools_read`/`tools_run` for the full tool catalog), `?profile=core` (ultra-lean 28 tools), `?profile=links,inbox` (composable domain toolsets), or `?profile=full` (the full flat tool catalog)
 2. **CLI / REST API (for terminal agents, cron jobs, CI, OpenClaw, or clients without OAuth):**
    Install globally (`npm i -g github:unbowedgod/spica-post-mcp`) to run **`spica <command>`**, or run
    zero-install via **`npx github:unbowedgod/spica-post-mcp <command>`** (Node.js 18+, zero dependencies).
@@ -172,8 +172,12 @@ Pass `--compact` for single-line JSON output, or `help --json` for a machine-rea
 | `npx github:unbowedgod/spica-post-mcp digest` | Read Weekly Executive Digest settings and latest summary (Studio/Pro) |
 | `npx github:unbowedgod/spica-post-mcp short-links` / `short-links:create --url <https://...>` | List or create tracked short links `/l/<code>` (Studio/Pro) |
 | `npx github:unbowedgod/spica-post-mcp links` | List link-in-bio pages, visit/click counts and editor links |
+| `spica campaign-pages list [--campaign-id <id>] [--published]` / `get <id>` | Find existing landing pages or inspect one page and its CTA clicks |
+| `spica campaign-pages save --file ./page.json` | Save a page from JSON. Include its ID for a partial update. Use `campaign-pages save --help` for field flags |
+| `spica campaign-pages launch-kit <id> --post-count 2` | Generate matching social drafts and a tracked link. Use `--no-short-link` to omit the short link |
+| `spica campaign-pages delete <id>` | Remove the specified landing page |
 | `npx github:unbowedgod/spica-post-mcp webhooks` | List configured signed HTTPS webhook endpoints |
-| `npx github:unbowedgod/spica-post-mcp api <METHOD> </v1/...> [--body '{...}']` | Call any of the 166 `/v1/*` routes directly |
+| `npx github:unbowedgod/spica-post-mcp api <METHOD> </v1/...> [--body '{...}']` | Call any of the `/v1/*` routes directly |
 | `npx github:unbowedgod/spica-post-mcp help --json` | Print full machine-readable CLI schema and platform options |
 
 ---
@@ -310,10 +314,10 @@ GET  /v1/webhooks
 ## Hosted MCP Integration
 
 When connected to `https://app.spicapost.com/mcp`, the assistant gets a lean **39-tool** default catalog
-(every daily workflow plus `tools_search`, `tools_read` and `tools_run` for on-demand access to all **175 tools**),
-**17 guided prompts**, and **26 read-only resources/URI templates** under one OAuth login (covering all brands).
+(every daily workflow plus `tools_search`, `tools_read` and `tools_run` for on-demand access to the full catalog),
+guided prompts, and read-only resources and URI templates under one OAuth login (covering all brands).
 Connect to `?profile=core` for the ultra-lean **28-tool** profile, `?profile=links,inbox` for composable domain
-toolsets (`publishing`, `links`, `inbox`, `blog`, `growth`, `agency`, `team`), or `?profile=full` for all 175 tools flat.
+toolsets (`publishing`, `links`, `inbox`, `blog`, `growth`, `agency`, `team`), or `?profile=full` for the full catalog.
 
 Core MCP tools you will use most often:
 
@@ -438,6 +442,14 @@ npx github:unbowedgod/spica-post-mcp post \
 ---
 
 ## Recommended Workflows
+
+### Launch one offer to several customer segments
+
+1. Start the guided MCP prompt `launch_audience_campaign` with the product, audiences and goal. Read the selected brand's kit with `brand_get` so its voice, offers, colors and fonts carry through automatically. Use `tools_search` to find campaign tools on the default connection.
+2. Inspect existing pages with `campaign_pages_list` and `campaign_pages_get`. Read `spica://workspace/campaign-pages` for the active workspace or `spica://brands/{brandId}/campaign-pages` for a specific brand.
+3. Use `campaign_pages_save` once per segment. Give each page its own slug, headline and CTA, link the appropriate lead capture form through `formId`, and use a shared `campaignId` to compare segments. Keep `published: false` during review. Reuse the returned page ID for edits.
+4. Call `campaign_pages_launch_kit` for each page. It uses the linked campaign or creates one, and returns the page, campaign, optional tracked short link, and matching social drafts. Show the owner each segment's page copy, form, destination, and draft captions with their composer links.
+5. After the owner approves a page, publish it with `campaign_pages_save` and read it back with `campaign_pages_get`. Check `live` before sending traffic. The publication webhook is `campaign_page.published`. Publish or schedule only the social drafts the owner approves. Use `campaign_pages_delete` when the owner asks to remove a page.
 
 ### Shipping a release or local video (Cursor / Claude Code / Codex)
 

@@ -5,15 +5,15 @@
     "email": "info@spicapost.com"
   },
   "metadata": {
-    "description": "Spica Post MCP connector, workflow skills and zero-dependency CLI for social media publishing and analytics.",
-    "version": "1.0.5"
+    "description": "Spica Post MCP connector, workflow skills and zero-dependency CLI for social media publishing, CRM, campaign pages, client portals and analytics.",
+    "version": "1.1.1"
   },
   "plugins": [
     {
       "name": "spica-post",
       "source": "./",
-      "description": "Hosted OAuth MCP server (140 tools, 16 prompts, 23 resources) plus flagship spica-post skill and 11 workflow skills.",
-      "version": "1.0.5",
+      "description": "Hosted OAuth MCP server (237 tools, 18 prompts, 18 resources & 12 URI templates) plus flagship spica-post skill and 14 workflow skills.",
+      "version": "1.1.1",
       "author": {
         "name": "ML Apps LLC",
         "email": "info@spicapost.com"

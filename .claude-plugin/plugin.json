@@ -1,7 +1,7 @@
 {
   "name": "spica-post",
-  "version": "1.1.0",
-  "description": "Publish social posts, manage Marketing CRM, owned email broadcasts & welcome sequences, white-label client portals, inbox replies & moderation, custom domains and team approvals from Claude in your own brand.",
+  "version": "1.1.1",
+  "description": "Publish social posts, manage Marketing CRM, Audience Campaign Landing Pages, owned email broadcasts & welcome sequences, white-label client portals, inbox replies & moderation, custom domains and team approvals from Claude in your own brand.",
   "author": {
     "name": "ML Apps LLC",
     "email": "info@spicapost.com",

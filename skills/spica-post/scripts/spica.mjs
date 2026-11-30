@@ -126,6 +126,11 @@ export const HELP_SPEC = Object.freeze({
     { name: 'contacts:save', flags: ['--name <text>', '--email <addr>', '--company <text>', '--stage <stage>', '--tags <t1,t2>'], description: 'Create or update a Marketing CRM contact (dedupes by email).' },
     { name: 'lead-forms', flags: [], description: 'List zero-JS lead capture forms (/form/<id>).' },
     { name: 'campaigns', flags: [], description: 'List marketing campaigns.' },
+    { name: 'campaign-pages list', flags: ['[--campaign-id <id>]', '[--published]'], description: 'List campaign landing pages, optionally filtered by campaign or publication status.' },
+    { name: 'campaign-pages get', flags: ['<id>'], description: 'Read a landing page and its visit and click counts.' },
+    { name: 'campaign-pages save', flags: ['--slug <slug>', '--headline <text>', '[--audience <segment>]', '[--subheadline <text>]', '[--eyebrow <text>]', '[--form-id <id>]', '[--campaign-id <id>]', '[--cta-label <text> --cta-url <url>]', '[--lang en|es]', '[--published]', '[--file <json>]'], description: 'Create a landing page, or update one by including its id in a JSON file. Flags override file fields.' },
+    { name: 'campaign-pages delete', flags: ['<id>'], description: 'Delete a campaign landing page.' },
+    { name: 'campaign-pages launch-kit', flags: ['<id>', '[--post-count <1-5>]', '[--no-short-link]'], description: 'Create matching social drafts and an optional tracked short link.' },
     { name: 'campaigns:report', flags: ['--id <campaign_id>'], description: 'Read campaign funnel attribution (posts, clicks, leads, conversions, value).' },
     { name: 'conversions:record', flags: ['--event <lead|booking|purchase|call>', '--campaign <id>', '--contact <id>', '--value-cents <n>', '--currency <ISO>'], description: 'Record a conversion event for campaign attribution.' },
     { name: 'broadcasts', flags: [], description: 'List owned email broadcasts and subscriber counts (Studio/Pro/Agency).' },
@@ -440,6 +445,89 @@ async function apiRequest(cfg, fetchImpl, method, routePath, { body, headers = {
     });
   }
   return data;
+}
+
+function campaignPageInput(flags, cwd) {
+  const body = flags.file === undefined ? {} : readJsonFile(path.resolve(cwd, requireFlag(flags, 'file')));
+  if (!body) throw new CliError('--file must name a readable JSON object file.', { code: 'invalid_json' });
+  const fields = {
+    slug: 'slug', headline: 'headline', audience: 'audience', subheadline: 'subheadline',
+    eyebrow: 'eyebrow', 'form-id': 'formId', 'campaign-id': 'campaignId', lang: 'lang',
+  };
+  for (const [flag, field] of Object.entries(fields)) {
+    if (flags[flag] !== undefined) body[field] = requireFlag(flags, flag);
+  }
+  if (flags['cta-label'] !== undefined || flags['cta-url'] !== undefined) {
+    body.primaryCta = { label: requireFlag(flags, 'cta-label'), url: requireFlag(flags, 'cta-url') };
+  }
+  if (flags.published !== undefined) body.published = flags.published !== 'false';
+  if (body.published !== undefined && typeof body.published !== 'boolean') {
+    throw new CliError('published must be a boolean.', { code: 'invalid_argument' });
+  }
+  if (body.lang !== undefined && !['en', 'es'].includes(body.lang)) {
+    throw new CliError('lang must be en or es.', { code: 'invalid_argument' });
+  }
+  if (body.id === undefined) {
+    requireFlag(body, 'slug');
+    requireFlag(body, 'headline');
+  } else if (typeof body.id !== 'string' || !body.id.trim()) {
+    throw new CliError('The page id must be a nonempty string.', { code: 'invalid_argument' });
+  }
+  return body;
+}
+
+async function campaignPagesCommand([action, id, ...extra], flags, cwd, req) {
+  const base = '/v1/campaign-pages';
+  if (flags.published !== undefined && ![true, 'true', 'false'].includes(flags.published)) {
+    throw new CliError('--published accepts true or false.', { code: 'invalid_argument' });
+  }
+  if (extra.length || (id !== undefined && ['list', 'save'].includes(action))) {
+    throw new CliError('Unexpected campaign-pages argument.', { code: 'invalid_argument' });
+  }
+  switch (action) {
+    case 'list': {
+      const campaignId = flags['campaign-id'] === undefined ? undefined : requireFlag(flags, 'campaign-id');
+      return req('GET', base + buildQuery({ campaignId, published: flags.published }));
+    }
+    case 'save': {
+      const { id: pageId, ...body } = campaignPageInput(flags, cwd);
+      return pageId === undefined
+        ? req('POST', base, { body })
+        : req('PUT', `${base}/${encodeURIComponent(pageId.trim())}`, { body });
+    }
+    case 'get':
+    case 'delete':
+    case 'launch-kit': {
+      if (!id?.trim()) throw new CliError(`campaign-pages ${action} requires a page id.`, { code: 'missing_argument' });
+      const route = `${base}/${encodeURIComponent(id.trim())}`;
+      if (action !== 'launch-kit') return req(action === 'get' ? 'GET' : 'DELETE', route);
+      const body = {};
+      if (flags['post-count'] !== undefined) {
+        body.postCount = requireIntFlag(flags, 'post-count');
+        if (body.postCount > 5) throw new CliError('--post-count must be from 1 to 5.', { code: 'invalid_argument' });
+      }
+      if (flags['no-short-link'] !== undefined) {
+        if (flags['no-short-link'] !== true) throw new CliError('Use --no-short-link without a value.', { code: 'invalid_argument' });
+        body.includeShortLink = false;
+      }
+      const rawNetworks = flags.networks ?? flags.network;
+      if (rawNetworks !== undefined) {
+        const list = String(rawNetworks).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+        if (!list.length) throw new CliError('--networks requires at least one network name.', { code: 'invalid_argument' });
+        body.networks = list;
+      }
+      const rawAccounts = flags['account-ids'] ?? flags['account-id'];
+      if (rawAccounts !== undefined) {
+        const list = String(rawAccounts).split(',').map((s) => s.trim()).filter(Boolean);
+        if (!list.length) throw new CliError('--account-ids requires at least one account id.', { code: 'invalid_argument' });
+        body.accountIds = list;
+      }
+      if (flags.tone !== undefined) body.tone = requireFlag(flags, 'tone');
+      return req('POST', `${route}/launch-kit`, { body });
+    }
+    default:
+      throw new CliError('Use campaign-pages list, get, save, delete, or launch-kit.', { code: 'unknown_command' });
+  }
 }
 
 function formatHelpText() {
@@ -1157,6 +1245,10 @@ export async function runCli(
 
       case 'campaigns':
         emit(await req('GET', '/v1/campaigns'));
+        return 0;
+
+      case 'campaign-pages':
+        emit(await campaignPagesCommand(positionals.slice(1), flags, cwd, req));
         return 0;
 
       case 'campaigns:report': {
