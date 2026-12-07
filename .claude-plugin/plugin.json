@@ -1,6 +1,6 @@
 {
   "name": "spica-post",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Publish social posts, manage Marketing CRM, Audience Campaign Landing Pages, owned email broadcasts & welcome sequences, white-label client portals, inbox replies & moderation, custom domains and team approvals from Claude in your own brand.",
   "author": {
     "name": "ML Apps LLC",
@@ -24,9 +24,12 @@
     "client approvals",
     "audit log",
     "webhooks",
+    "instagram",
     "x",
     "linkedin",
     "bluesky",
+    "mastodon",
+    "wordpress",
     "mcp"
   ],
   "icon": ".claude-plugin/icon.png",

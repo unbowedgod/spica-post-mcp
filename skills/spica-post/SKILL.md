@@ -347,6 +347,7 @@ Unknown keys or options sent to the wrong network are refused with a plain error
 | | `options.firstReply` | `string` (<= 2,200 chars) | First comment posted right after publish (not a story). Non-fatal if comment fails (`firstReplyId` / `firstReplyError` on receipt). |
 | | `options.aiGenerated` | `boolean` | `true` labels feed photo, reel or carousel as AI-generated media (`is_ai_generated`, not a story). |
 | | `options.cover` | integer (seconds >= 0) | Frame timestamp in whole seconds for a reel cover (single video only). |
+| | `options.coverMediaId` | media ID (JPEG) | Custom JPEG cover image from the media library for a reel (`cover_url`, overrides `options.cover`). |
 | | `options.reelsOnly` | `boolean` | `true` publishes a reel to the Reels tab only (hides from main grid). |
 | | `options.trial` | `"manual"` \| `"auto"` | Trial reel shown to non-followers first (`"manual"` owner shares later, `"auto"` Instagram graduates on performance). |
 | **X / Twitter** (`x`) | `options.thread` | `boolean` | `true` posts up to 10 pictures as a reply thread (1 picture per tweet) so X does not tile-crop carousels. |
@@ -357,15 +358,19 @@ Unknown keys or options sent to the wrong network are refused with a plain error
 | | `options.quotePostId` | numeric string | Numeric Threads post ID to quote. |
 | | `options.replyToId` | numeric string | Numeric Threads post ID to reply to. |
 | **LinkedIn** (`linkedin`) | `options.firstReply` | `string` (<= 1,250 chars) | First comment posted right after publish (ideal for links without hurting feed reach). Text <= 3,000 chars, 1 to 20 PNG/JPEG or 1 MP4. |
+| | `options.coverMediaId` | media ID (PNG/JPEG) | Custom video thumbnail image (<= 8 MB) uploaded alongside a LinkedIn video post. |
 | **Facebook Pages** (`facebook`) | `kind` *(variant)* | `"post"` \| `"story"` | `"story"` sends 1 PNG/JPEG or 1 MP4 (3 to 60s) with empty text. |
 | | `options.firstReply` | `string` (<= 2,200 chars) | First comment posted right after publish (not a story). |
+| | `options.coverMediaId` | media ID (PNG/JPEG) | Custom video thumbnail image (<= 10 MB) for a Page video (not a story). |
 | **YouTube** (`youtube`) | `options.visibility` | `"public"` \| `"unlisted"` \| `"private"` | Who can see the uploaded video. **Always ask the user**; drafts without it flag `ask`. First line of `text` is the title (<= 100 chars, no `<` or `>`); rest is description (<= 5,000 bytes). |
 | | `options.videoTags` | `string[]` (1 to 30 tags, <= 500 total chars) | Keyword tags sent to `snippet.tags` (no `<` or `>`). |
 | | `options.containsSyntheticMedia` | `boolean` | Declares whether the video contains altered or AI-generated realistic content. |
 | | `options.publishAt` | future ISO 8601 UTC string | Native YouTube scheduled publish time (keeps video `private` until `publishAt`; cannot combine with `"public"` or `"unlisted"`). |
+| | `options.coverMediaId` | media ID (PNG/JPEG) | Custom video thumbnail (<= 2 MB, verified channels; Shorts thumbnails remain limited by YouTube). |
 | **Pinterest** (`pinterest`) | `options.board` | `string` (<= 180 chars) | Board name or ID from `boards_list` / `boards`. Omit to pin to the account's default board. |
 | | `options.link` | `string` (`https://`, <= 2048) | Destination URL for the pin. Omit to use the first `https://` URL in the description. |
-| | `options.cover` | integer (seconds >= 0) | Video cover frame in whole seconds (defaults to 1s; or attach an image alongside the video). First line of `text` is the title (<= 100 chars); rest is description (<= 800 chars). |
+| | `options.cover` | integer (seconds >= 0) | Video cover frame in whole seconds (defaults to auto-picked frame or 1s). First line of `text` is the title (<= 100 chars); rest is description (<= 800 chars). |
+| | `options.coverMediaId` | media ID (PNG/JPEG) | Custom cover image for a video pin (overrides `options.cover`). |
 | **Google Business** (`google`) | `options.type` | `"update"` \| `"offer"` \| `"event"` | Post kind (default `"update"`). |
 | | `options.language` | `string` (BCP-47, e.g. `"en"`, `"es"`) | Language code for the post. |
 | | `options.button` | `{ action, url? }` | CTA button on `update` or `event` (not `offer`): `action` is `"book"`, `"order"`, `"shop"`, `"learn_more"`, `"sign_up"`, or `"call"` (`url` starting with `https://` required except `"call"`). |
@@ -454,24 +459,28 @@ npx github:unbowedgod/spica-post-mcp post \
 ### Shipping a release or local video (Cursor / Claude Code / Codex)
 
 1. Check connected accounts and brand voice (`overview` or `brand_get` + `accounts_list`).
-2. *(Optional, ask user first)* Inspect a local video frame with `ffmpeg` before writing captions:
-   ```bash
-   ffmpeg -i demo.mp4 -ss 00:00:03 -frames:v 1 frame.jpg -y
-   ```
+2. **Pick and preview the video cover before scheduling:**
+   - For local videos (ask user before running local commands), sample 3 to 5 candidate frames with `ffmpeg` or render a custom JPEG cover (`templates_render`), avoiding blank or fade-in frame `0`:
+     ```bash
+     ffmpeg -i demo.mp4 -ss 00:00:05 -frames:v 1 cover.jpg -y
+     ```
+   - Set `options.cover` (whole seconds, Instagram Reels & Pinterest) or upload the custom cover JPEG/PNG and set `options.coverMediaId` (Instagram Reels, Pinterest, LinkedIn, Facebook Pages, YouTube). You can also store a video's preview JPEG and default `coverSeconds` directly over MCP via `media_set_thumbnail` (so `media_view` shows the still image too).
+   - If a video draft has no cover yet, `drafts_validate` returns an `ask` prompt naming the fallback cover. Always **show the proposed front thumbnail beside the caption** when asking the user to approve the post so they can confirm both in one reply (or ask for a different frame or image).
 3. Upload media (`npx github:unbowedgod/spica-post-mcp upload --file ./demo.mp4 --alt "..."`) or render branded carousel
    slides via MCP `templates_render` and inspect them with `media_view`. Tag and organize assets with `media_update` / `media:update`.
 4. *(Studio/Pro)* Create tracked short links (`short-links:create` / `short_links_save`) so clicks are
    attributed per post, even on X and LinkedIn.
 5. Write platform-native copy for each network (never paste one identical caption everywhere), save as
    a draft (`--draft` or `drafts_create`), validate, and show the user the exact copy, target accounts,
-   brand and composer link.
+   brand, **chosen video cover thumbnail**, and composer link.
 6. After explicit user approval, publish, schedule (`--schedule`), or queue (`--queue`).
 7. Follow up with `jobs` / `results:sync` / `results` to confirm receipts and measure performance, and triage audience comments/reviews with `inbox`.
 
 ## Automation Guidelines
 
 - **Confirm before publishing or scheduling.** Creating and validating drafts is safe; publishing is irreversible.
+- **Always propose and confirm the video cover thumbnail.** Never leave an Instagram Reel or video post on a blank frame `0`. Auto-pick the clearest frame (or prepare a custom cover via `options.coverMediaId`), show it right beside the caption in your approval summary, and honor every `ask` prompt from `drafts_validate`.
 - **Always name the brand** when a login holds multiple brands (`brands_list` / `brandId`).
 - **Write platform-native variants** grounded in `brand_get` (respect `brand.never` and only cite published prices).
-- **Respect TikTok & YouTube user choices**: always ask YouTube `visibility` and always hand over the `/tiktok` screen link in `choose`.
+- **Respect TikTok & YouTube user choices**: always ask YouTube `visibility` and always hand over the `/tiktok` screen link in `choose` (where the owner also picks the TikTok cover frame).
 - **Keep accounts healthy**: space posts naturally via the queue, avoid duplicate blasts across accounts, and check `jobs` receipts after every run.

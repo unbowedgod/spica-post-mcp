@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "spica-post",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "AI-native social publishing, Marketing CRM, Audience Campaign Landing Pages, owned email broadcasts & sequences, white-label client portals, inbox moderation and analytics via Spica Post MCP, REST API, @spicapost/sdk or spica-cli.",
   "author": {
     "name": "ML Apps LLC",
