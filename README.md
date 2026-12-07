@@ -8,6 +8,7 @@
 [![REST API](https://img.shields.io/badge/REST_API-268_routes-1F2A37)](https://spicapost.com/developers/)
 [![Listed on Electra Index](https://electraindex.com/api/badge/spica-post)](https://electraindex.com/mcp/spica-post?utm_source=badge&utm_campaign=listing)
 [![Spica Post MCP connector](https://glama.ai/mcp/connectors/com.spicapost/spica-post/badges/score.svg)](https://glama.ai/mcp/connectors/com.spicapost/spica-post)
+[![Spica Post Mcp on AI Agents Listing](https://aiagentslisting.com/spica-post-mcp/badge.svg?claim=7129a60a67d3deecfc753878293e2e74)](https://aiagentslisting.com/mcp/spica-post-mcp)
 
 Give your AI assistant or coding agent full social media publishing, brand voice, asset library, unified inbox (reply + moderation), auto-crossposting, RSS auto-posting, WordPress publishing, Evergreen recycling, Marketing CRM, Audience Campaign Landing Pages & Launch Kits, owned email broadcasts & welcome sequences, conversion webhooks, white-label client portals (/portal & /onboard), scheduled client reports, link pages, tracked short links, calendar sync, approvals, structured failure recovery and growth analytics through [Spica Post](https://spicapost.com).
 
