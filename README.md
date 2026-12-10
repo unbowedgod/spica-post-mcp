@@ -74,6 +74,14 @@ codex mcp add spica-post --url https://app.spicapost.com/mcp
 agy mcp add spica-post https://app.spicapost.com/mcp
 ```
 
+### Gemini CLI
+
+```bash
+gemini extensions install https://github.com/unbowedgod/spica-post-mcp
+```
+
+Installs the Spica Post MCP server, its skills and a `GEMINI.md` guide. The first tool call opens a browser sign-in.
+
 ### CLI only (terminal, CI, cron, headless agents)
 
 Create an API key (`sp_live_...`) on your [Developers page](https://app.spicapost.com/developers), then run:
