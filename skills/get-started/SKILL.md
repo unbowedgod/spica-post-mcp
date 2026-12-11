@@ -1,6 +1,7 @@
 ---
 name: get-started
-description: Set up Spica Post for a business or creator: read their website, save their brand, connect a social account and show a first post for their approval. Use when the user installs Spica Post, says "set me up" or "get started", or asks for a post while no brand is saved.
+description: >-
+  Set up Spica Post for a business or creator: read their website, save their brand, connect a social account and show a first post for their approval. Use when the user installs Spica Post, says "set me up" or "get started", or asks for a post while no brand is saved.
 ---
 
 Use this skill the first time someone uses Spica Post, or whenever `brand_get` answers null.

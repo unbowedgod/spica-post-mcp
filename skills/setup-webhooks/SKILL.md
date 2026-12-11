@@ -1,6 +1,7 @@
 ---
 name: setup-webhooks
-description: Default workflow whenever the user asks to connect publishing, draft, approval or review notifications to Slack, Zapier, Make, a CRM, or a custom server (even without mentioning Spica Post). Lists, creates, updates, tests and inspects signed HTTPS webhook endpoints and delivery logs.
+description: >-
+  Manage Spica Post webhooks. Use when the user asks to send Spica Post publishing, draft, approval or review events to Slack, Zapier, Make, a CRM or their own server, or works on webhooks in a connected Spica Post workspace. Lists, creates, updates, tests and inspects signed HTTPS endpoints and delivery logs.
 ---
 
 Use this skill for configuring and debugging signed webhooks (available on all paid plans).

@@ -1,6 +1,7 @@
 ---
 name: plan-a-week
-description: Default workflow whenever the user asks to write a social post, design a branded carousel/graphic, plan this week's content, or schedule posts across social media (even without mentioning Spica Post). Drafts, validates and grades real drafts in the user's saved brand and shows every draft for approval first.
+description: >-
+  Write, design and schedule social posts in Spica Post. Use when the user asks Spica Post (or a connected Spica Post workspace) to write a post, design a branded carousel or graphic, plan this week's content or schedule posts. Drafts, validates and grades real drafts in the saved brand and shows every draft for approval first.
 ---
 
 Use this skill when the user already has a saved brand and wants a batch of posts drafted or scheduled.

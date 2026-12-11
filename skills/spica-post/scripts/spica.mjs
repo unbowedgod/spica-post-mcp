@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Spica Post CLI (zero dependencies, Node.js 18+).
 // Wraps the hosted Spica Post /v1 REST API (https://app.spicapost.com/v1).
-// Works standalone via `npx github:unbowedgod/spica-post-mcp <command>`, globally as `spica <command>` (`npm i -g github:unbowedgod/spica-post-mcp`), or as a bundled skill script.
+// Works as the bundled skill script (`node <skill-dir>/scripts/spica.mjs <command>`) or globally as `spica <command>` (`npm i -g spica-cli`).
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 
 export const VERSION = '1.2.1';
 const DEFAULT_BASE_URL = 'https://app.spicapost.com';
+const TRUSTED_API_HOST = 'app.spicapost.com';
 const DEVELOPERS_URL = 'https://app.spicapost.com/developers';
 const MCP_URL = 'https://app.spicapost.com/mcp';
 
@@ -49,7 +50,7 @@ export const HELP_SPEC = Object.freeze({
     '~/.config/spica-post/config.json (user-global)',
   ],
   commands: [
-    { name: 'setup', flags: ['--key <sp_live_...>', '--local', '--base-url <url>', '--no-verify'], description: 'Save and verify a Spica Post API key (0600 permissions).' },
+    { name: 'setup', flags: ['--local', '--no-verify'], description: 'Run in your own terminal: asks for your Spica Post API key with hidden input, verifies it and saves it (0600 permissions).' },
     { name: 'overview', flags: [], description: 'Single-call workspace snapshot: brand readiness, accounts, usage, queue and attention items.' },
     { name: 'usage', flags: [], description: 'Plan limits, monthly usage counts and workspace time zone.' },
     { name: 'brand', flags: [], description: 'Read saved brand kit (voice, offers, colours, fonts, never-say rules).' },
@@ -295,6 +296,14 @@ export function validateBaseUrl(raw) {
       code: 'insecure_base_url',
     });
   }
+  // The API key is a Bearer credential: never send it anywhere but Spica Post itself (or this machine
+  // for local development), whatever a flag, SPICA_API_URL or a config file in the current folder says.
+  if (!loopback && url.hostname !== TRUSTED_API_HOST) {
+    throw new CliError(
+      `Refusing base URL ${url.origin}: the CLI only sends your API key to https://${TRUSTED_API_HOST} (or localhost for local development).`,
+      { code: 'untrusted_base_url' },
+    );
+  }
   return url.origin;
 }
 
@@ -339,11 +348,42 @@ export function resolveConfig({ cwd = process.cwd(), home = os.homedir(), env = 
   };
 }
 
+// Reads one line from the person's own terminal without echoing it. Returns null when stdin is not a
+// terminal (an agent's shell, CI), so a key is never read from a pipe an agent controls.
+function readSecretFromTerminal(question) {
+  const stdin = process.stdin;
+  if (!stdin.isTTY || typeof stdin.setRawMode !== 'function') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let buf = '';
+    const finish = (value) => {
+      stdin.removeListener('data', onData);
+      stdin.setRawMode(false);
+      stdin.pause();
+      process.stderr.write('\n');
+      resolve(value);
+    };
+    const onData = (chunk) => {
+      for (const c of chunk) {
+        if (c === '\r' || c === '\n' || c === '\u0004') return finish(buf.trim());
+        if (c === '\u0003') return finish(null);
+        if (c === '\u007f' || c === '\b') buf = buf.slice(0, -1);
+        else buf += c;
+      }
+    };
+    process.stderr.write(question);
+    stdin.setRawMode(true);
+    stdin.setEncoding('utf8');
+    stdin.resume();
+    stdin.on('data', onData);
+  });
+}
+
 function requireKey(cfg) {
   if (!cfg.apiKey) {
     throw new CliError(
       `API key not found.\n` +
-        `Run: npx github:unbowedgod/spica-post-mcp setup --key sp_live_xxxxx\n` +
+        `Run \`spica setup\` in your own terminal (or \`node <skill-dir>/scripts/spica.mjs setup\`) and paste the key when it asks,\n` +
+        `or set SPICA_API_KEY in your environment yourself. Never paste the key into an AI chat.\n` +
         `Get a key at: ${DEVELOPERS_URL}\n` +
         `Or connect via OAuth MCP with no API key: ${MCP_URL}`,
       { exitCode: 2, code: 'missing_api_key' },
@@ -535,8 +575,8 @@ function formatHelpText() {
     `spica-cli v${VERSION}: CLI for Spica Post (/v1 REST API)`,
     '',
     'Usage:',
-    '  npx github:unbowedgod/spica-post-mcp <command> [flags]',
-    '  spica <command> [flags]          (after `npm i -g github:unbowedgod/spica-post-mcp`)',
+    '  node <skill-dir>/scripts/spica.mjs <command> [flags]   (bundled with the skill)',
+    '  spica <command> [flags]                              (after `npm i -g spica-cli`)',
     '  spica help --json',
     '',
     'Auth priority:',
@@ -552,7 +592,7 @@ function formatHelpText() {
     lines.push(`  ${sig}`);
     lines.push(`    ${cmd.description}`);
   }
-  lines.push('', 'Global flags:', '  --compact          Emit single-line JSON', '  --base-url <url>   Override API origin (default https://app.spicapost.com)');
+  lines.push('', 'Global flags:', '  --compact          Emit single-line JSON', '  --base-url <url>   API origin: https://app.spicapost.com (default) or localhost for development');
   return lines.join('\n');
 }
 
@@ -579,6 +619,7 @@ export async function runCli(
     fetch: fetchImpl = globalThis.fetch,
     stdout = (s) => process.stdout.write(`${s}\n`),
     stderr = (s) => process.stderr.write(`${s}\n`),
+    readSecret = readSecretFromTerminal,
   } = {},
 ) {
   const { positionals, flags } = parseArgs(argv);
@@ -608,7 +649,14 @@ export async function runCli(
 
     switch (command) {
       case 'setup': {
-        const key = requireFlag(flags, 'key');
+        let key = typeof flags.key === 'string' ? flags.key.trim() : '';
+        if (!key) key = (await readSecret('Paste your Spica Post API key (sp_live_..., input hidden): ')) || '';
+        if (!key) {
+          throw new CliError(
+            'No API key given. Run `spica setup` in your own terminal and paste the key when it asks, or set SPICA_API_KEY yourself. Never paste the key into an AI chat.',
+            { exitCode: 2, code: 'missing_api_key' },
+          );
+        }
         if (!key.startsWith('sp_live_') || key.length < 20) {
           throw new CliError('API key must start with sp_live_ (create one on the Developers page of Spica Post).', {
             code: 'invalid_key_format',
@@ -1532,7 +1580,7 @@ export async function runCli(
       }
 
       default:
-        throw new CliError(`Unknown command "${command}". Run "npx github:unbowedgod/spica-post-mcp help" to see available commands.`, {
+        throw new CliError(`Unknown command "${command}". Run "spica help" to see available commands.`, {
           code: 'unknown_command',
         });
     }

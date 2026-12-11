@@ -7,8 +7,8 @@ description: >
   RSS auto-posting, WordPress publishing, Evergreen recycling, Marketing CRM, audience campaign landing pages and launch kits, lead forms, email
   broadcasts & welcome sequences, conversion webhooks, branded client portals (/portal & /onboard),
   scheduled white-label reports, link pages, calendar sync and team approvals.
-last-updated: 2026-11-27
-allowed-tools: Bash(npx github:unbowedgod/spica-post-mcp:*), Bash(spica:*), Bash(spica-cli:*), Bash(node *spica.mjs:*)
+last-updated: 2026-12-11
+allowed-tools: Bash(node *spica.mjs:*), Bash(spica:*), Bash(spica-cli:*)
 ---
 
 # Spica Post Social Media Skill
@@ -23,7 +23,8 @@ allowed-tools: Bash(npx github:unbowedgod/spica-post-mcp:*), Bash(spica:*), Bash
 >   `/v1` REST API.
 > - **CLI credentials** live in `SPICA_API_KEY`, `./.spica-post/config.json`, or
 >   `~/.config/spica-post/config.json` (saved `0600`). Only use a key scoped (`read` or `post`) and
->   expiring as you intend.
+>   expiring as you intend. The person saves the key in their own terminal; it never goes through the
+>   chat, and the CLI only sends it to `https://app.spicapost.com` (or localhost for development).
 > - **Runs local commands only if you use the CLI or optional video steps** (such as `ffmpeg` frame
 >   extraction; always ask the user before running local media commands or moving files).
 
@@ -35,10 +36,9 @@ Two ways to connect (pick whichever fits your environment):
 1. **Hosted MCP Server (OAuth, zero API key; recommended for Cursor, Claude, ChatGPT, Codex, Windsurf):**
    `https://app.spicapost.com/mcp` (lean 39-tool default + `tools_search`/`tools_read`/`tools_run` for the full tool catalog), `?profile=core` (ultra-lean 28 tools), `?profile=links,inbox` (composable domain toolsets), or `?profile=full` (the full flat tool catalog)
 2. **CLI / REST API (for terminal agents, cron jobs, CI, OpenClaw, or clients without OAuth):**
-   Install globally (`npm i -g github:unbowedgod/spica-post-mcp`) to run **`spica <command>`**, or run
-   zero-install via **`npx github:unbowedgod/spica-post-mcp <command>`** (Node.js 18+, zero dependencies).
-   You can also call the bundled copy directly at `node <skill-path>/scripts/spica.mjs <command>`
-   (identical commands and flags).
+   Run the copy bundled with this skill: **`node <skill-dir>/scripts/spica.mjs <command>`** (Node.js 18+,
+   zero dependencies). It is the exact code of this release, so nothing is fetched from a branch at run
+   time. In the tables below, `spica` stands for that command.
 
 > **Freshness check**: If more than 30 days have passed since the `last-updated` date above, inform
 > the user that this skill may be outdated and point them to the update options below.
@@ -68,7 +68,17 @@ Two ways to connect (pick whichever fits your environment):
    - **Claude Code**: `claude mcp add --transport http spica-post https://app.spicapost.com/mcp`
    - **Codex**: `codex mcp add spica-post --url https://app.spicapost.com/mcp`
    - **Antigravity (`agy`)**: `agy mcp add spica-post https://app.spicapost.com/mcp`
-   - **Cursor / VS Code / Windsurf / Hermes**:
+   - **Hermes**: in `~/.hermes/config.yaml`:
+     ```yaml
+     mcp_servers:
+       spica-post:
+         url: "https://app.spicapost.com/mcp"
+         auth: oauth
+         trust: untrusted
+     ```
+     then `hermes mcp login spica-post`. `trust: untrusted` makes Hermes ask before each call, since the
+     server can publish, reply, delete and manage webhooks and team.
+   - **Cursor / VS Code / Windsurf**:
      ```json
      {
        "mcpServers": {
@@ -88,26 +98,32 @@ Two ways to connect (pick whichever fits your environment):
    ([app.spicapost.com/developers](https://app.spicapost.com/developers)).
 2. Create an API key (`sp_live_...`) for the brand, choosing `read` or `post` access and an expiry
    (30 days, 90 days, or never).
-3. Configure the CLI (saved with `0600` permissions) or set `SPICA_API_KEY`:
+3. The person (not the agent) runs setup in their own terminal and pastes the key when it asks (input
+   hidden, saved with `0600` permissions), or sets `SPICA_API_KEY` in their own environment:
 
 ```bash
-npx github:unbowedgod/spica-post-mcp setup --key sp_live_xxxxx
+node <skill-dir>/scripts/spica.mjs setup
 ```
+
+Never ask the user to paste an API key into the chat, and never run `setup` with a key yourself.
 
 **Config priority** (highest to lowest):
 1. `SPICA_API_KEY` environment variable
 2. `./.spica-post/config.json` (project-local, created with `--local`)
 3. `~/.config/spica-post/config.json` (user-global, default)
 
-Base URL: `https://app.spicapost.com` (override with `SPICA_API_URL` or `--base-url` for local dev).
+Base URL: `https://app.spicapost.com`. `SPICA_API_URL`, `--base-url` and a config file's `baseUrl` may
+only point at `app.spicapost.com` or localhost (for development); anything else is refused, so a config
+file in a cloned folder cannot send the key elsewhere.
 
 ### Handling "API key not found" errors (CLI / REST mode)
 
 When the CLI reports `missing_api_key` (exit code `2`):
 
-1. **Tell the user to run the setup command** (or connect the hosted OAuth MCP server instead):
+1. **Ask the user to run setup in their own terminal** (or connect the hosted OAuth MCP server instead).
+   It asks for the key with hidden input; the key never goes through the chat:
    ```bash
-   npx github:unbowedgod/spica-post-mcp setup --key sp_live_xxxxx
+   node <skill-dir>/scripts/spica.mjs setup
    ```
 2. **Stop and wait**: do not continue with CLI or REST calls until a valid key is configured.
 3. **DO NOT** search `.env` files, shell histories, macOS Keychain, or other folders for API keys.
@@ -118,67 +134,67 @@ Get a key at: `https://app.spicapost.com/developers`
 
 ## CLI Commands
 
-Prefer `npx github:unbowedgod/spica-post-mcp` (or `node <skill-path>/scripts/spica.mjs` when offline / local).
+`spica` below means `node <skill-dir>/scripts/spica.mjs` (the copy bundled with this skill).
 Pass `--compact` for single-line JSON output, or `help --json` for a machine-readable command spec.
 
 | Command | Description |
 | --- | --- |
-| `npx github:unbowedgod/spica-post-mcp setup --key <sp_live_...>` | Save and verify API key (`--local` for project config, `--no-verify` to skip check) |
-| `npx github:unbowedgod/spica-post-mcp overview` | Single-call workspace snapshot: brand readiness, accounts, queue, attention items |
-| `npx github:unbowedgod/spica-post-mcp usage` | Plan limits, monthly counts and workspace time zone |
-| `npx github:unbowedgod/spica-post-mcp brand` | Read saved brand kit (voice, offers, colours, fonts, never-say rules) |
-| `npx github:unbowedgod/spica-post-mcp capabilities` | Caption limits, accepted file formats, counts and options per network |
-| `npx github:unbowedgod/spica-post-mcp accounts` | List connected social accounts (`id`, `network`, `name`, `status`) |
-| `npx github:unbowedgod/spica-post-mcp accounts:connect [--network <net>]` | Get direct links to connect or reconnect networks |
-| `npx github:unbowedgod/spica-post-mcp accounts:hold --account <id> [--hours 24] [--reason "..."]` | Pause an account's queue for 1 to 168 hours so scheduled posts wait safely |
-| `npx github:unbowedgod/spica-post-mcp accounts:resume --account <id>` | Clear an account hold and wake held deliveries |
-| `npx github:unbowedgod/spica-post-mcp accounts:recent --account <id>` | Read recent published posts for one connected account |
-| `npx github:unbowedgod/spica-post-mcp boards --account <id>` | List boards on a connected Pinterest account |
-| `npx github:unbowedgod/spica-post-mcp tiktok --account <id>` | Read allowed visibility and interaction settings for a TikTok account |
-| `npx github:unbowedgod/spica-post-mcp upload --file ./photo.jpg [--alt "..."]` | Upload local JPEG, PNG, WebP or MP4 directly (returns `media.id`) |
-| `npx github:unbowedgod/spica-post-mcp upload:url --url <https://...> [--alt "..."]` | Import a direct public file URL into the media library |
-| `npx github:unbowedgod/spica-post-mcp upload-link [--name "..."] [--multiple] [--max-files 1..20]` | Mint an upload page (1 file / 1h default, or `--multiple` for up to 20 files / 24h) |
-| `npx github:unbowedgod/spica-post-mcp media` | List uploaded media files and IDs (newest first) |
-| `npx github:unbowedgod/spica-post-mcp media:update --id <id> [--name "..."] [--alt "..."] [--tags "a,b"]` | Rename a media file, edit alt text, or update tags (`--tags ""` clears) |
-| `npx github:unbowedgod/spica-post-mcp media:delete --id <media_id>` | Delete an unused media file |
-| `npx github:unbowedgod/spica-post-mcp check --network x,bluesky --text "..."` | Validate caption and media counts without saving a draft |
-| `npx github:unbowedgod/spica-post-mcp post --text "..." --accounts id1,id2 --draft` | Create and validate a draft without publishing (safe default) |
-| `npx github:unbowedgod/spica-post-mcp post --text "..." --accounts id1,id2` | Publish immediately via atomic `POST /v1/posts` (confirm with user first) |
-| `npx github:unbowedgod/spica-post-mcp post --text "..." --accounts id1,id2 --schedule "2026-11-30T14:00:00Z"` | Schedule for an exact UTC timestamp |
-| `npx github:unbowedgod/spica-post-mcp post --text "..." --accounts id1,id2 --queue` | Schedule into the next free posting queue slot |
-| `npx github:unbowedgod/spica-post-mcp post --text "..." --accounts id1,id2 --media m1 --options '{"x":{"firstReply":"..."}}'` | Draft, validate and send with per-network options |
-| `npx github:unbowedgod/spica-post-mcp drafts [--search "..."]` | List or search drafts (includes `version` and composer `link`) |
-| `npx github:unbowedgod/spica-post-mcp drafts:get --id <draft_id>` | Read one draft in full |
-| `npx github:unbowedgod/spica-post-mcp drafts:validate --id <id> --version <n>` | Validate a draft against every target network |
-| `npx github:unbowedgod/spica-post-mcp drafts:publish --id <id> --version <n>` | Publish an approved draft now |
-| `npx github:unbowedgod/spica-post-mcp drafts:schedule --id <id> --version <n> --at <ISO-UTC>` | Schedule an approved draft for a UTC time |
-| `npx github:unbowedgod/spica-post-mcp drafts:queue --id <id> --version <n>` | Add an approved draft to the next free queue slot |
-| `npx github:unbowedgod/spica-post-mcp drafts:delete --id <draft_id>` | Delete an unqueued draft |
-| `npx github:unbowedgod/spica-post-mcp queue` | View configured queue slots and next open times |
-| `npx github:unbowedgod/spica-post-mcp jobs [--state queued\|published\|failed\|unknown] [--kind <kind>]` | List or filter per-account deliveries, receipts, failure kind and action guidance |
-| `npx github:unbowedgod/spica-post-mcp jobs:get --id <job_id>` | Inspect one delivery (`state`, `kind`, `action`, `error`, `receipt.url`) |
-| `npx github:unbowedgod/spica-post-mcp jobs:reschedule --id <job_id> --at <ISO-UTC>` | Move a queued delivery to a new UTC time |
-| `npx github:unbowedgod/spica-post-mcp jobs:cancel --id <job_id>` | Cancel a queued delivery |
-| `npx github:unbowedgod/spica-post-mcp jobs:retry --id <job_id>` | Retry a failed delivery (never retries `unknown`) |
-| `npx github:unbowedgod/spica-post-mcp calendar [--days 14]` | Read local-time calendar, open slots and external events |
-| `npx github:unbowedgod/spica-post-mcp results [--days 30] [--source all\|spica\|native]` | Read post metrics (byTopic, byPillar, failures), follower growth, short-link clicks, GBP & Search Console (Studio/Pro) |
-| `npx github:unbowedgod/spica-post-mcp growth [--days 30] [--source all\|spica\|native]` | Read per-brand growth brief: channel stages, health, measured winners and concrete next test (Studio/Pro) |
-| `npx github:unbowedgod/spica-post-mcp results:sync [--account <id>]` | Trigger whole-account analytics sync (Studio/Pro) |
-| `npx github:unbowedgod/spica-post-mcp inbox [--status open] [--network bluesky]` | Read comments and Google reviews in the Unified Inbox (Studio/Pro) |
-| `npx github:unbowedgod/spica-post-mcp inbox:sync [--account <id>]` | Sync fresh comments and Google reviews (Studio/Pro) |
-| `npx github:unbowedgod/spica-post-mcp inbox:reply --id <item_id> --text "..."` | Post a public reply to a comment or Google review (Studio/Pro) |
-| `npx github:unbowedgod/spica-post-mcp inbox:replies` | List reusable saved replies (Studio/Pro) |
-| `npx github:unbowedgod/spica-post-mcp crossposts` / `autoreposts` | List auto-crosspost mirror rules and native auto-repost rules (Studio/Pro) |
-| `npx github:unbowedgod/spica-post-mcp digest` | Read Weekly Executive Digest settings and latest summary (Studio/Pro) |
-| `npx github:unbowedgod/spica-post-mcp short-links` / `short-links:create --url <https://...>` | List or create tracked short links `/l/<code>` (Studio/Pro) |
-| `npx github:unbowedgod/spica-post-mcp links` | List link-in-bio pages, visit/click counts and editor links |
+| `spica setup` | Run by the user in their own terminal: asks for the key (hidden), verifies and saves it (`--local` for project config, `--no-verify` to skip check) |
+| `spica overview` | Single-call workspace snapshot: brand readiness, accounts, queue, attention items |
+| `spica usage` | Plan limits, monthly counts and workspace time zone |
+| `spica brand` | Read saved brand kit (voice, offers, colours, fonts, never-say rules) |
+| `spica capabilities` | Caption limits, accepted file formats, counts and options per network |
+| `spica accounts` | List connected social accounts (`id`, `network`, `name`, `status`) |
+| `spica accounts:connect [--network <net>]` | Get direct links to connect or reconnect networks |
+| `spica accounts:hold --account <id> [--hours 24] [--reason "..."]` | Pause an account's queue for 1 to 168 hours so scheduled posts wait safely |
+| `spica accounts:resume --account <id>` | Clear an account hold and wake held deliveries |
+| `spica accounts:recent --account <id>` | Read recent published posts for one connected account |
+| `spica boards --account <id>` | List boards on a connected Pinterest account |
+| `spica tiktok --account <id>` | Read allowed visibility and interaction settings for a TikTok account |
+| `spica upload --file ./photo.jpg [--alt "..."]` | Upload local JPEG, PNG, WebP or MP4 directly (returns `media.id`) |
+| `spica upload:url --url <https://...> [--alt "..."]` | Import a direct public file URL into the media library |
+| `spica upload-link [--name "..."] [--multiple] [--max-files 1..20]` | Mint an upload page (1 file / 1h default, or `--multiple` for up to 20 files / 24h) |
+| `spica media` | List uploaded media files and IDs (newest first) |
+| `spica media:update --id <id> [--name "..."] [--alt "..."] [--tags "a,b"]` | Rename a media file, edit alt text, or update tags (`--tags ""` clears) |
+| `spica media:delete --id <media_id>` | Delete an unused media file |
+| `spica check --network x,bluesky --text "..."` | Validate caption and media counts without saving a draft |
+| `spica post --text "..." --accounts id1,id2 --draft` | Create and validate a draft without publishing (safe default) |
+| `spica post --text "..." --accounts id1,id2` | Publish immediately via atomic `POST /v1/posts` (confirm with user first) |
+| `spica post --text "..." --accounts id1,id2 --schedule "2026-11-30T14:00:00Z"` | Schedule for an exact UTC timestamp |
+| `spica post --text "..." --accounts id1,id2 --queue` | Schedule into the next free posting queue slot |
+| `spica post --text "..." --accounts id1,id2 --media m1 --options '{"x":{"firstReply":"..."}}'` | Draft, validate and send with per-network options |
+| `spica drafts [--search "..."]` | List or search drafts (includes `version` and composer `link`) |
+| `spica drafts:get --id <draft_id>` | Read one draft in full |
+| `spica drafts:validate --id <id> --version <n>` | Validate a draft against every target network |
+| `spica drafts:publish --id <id> --version <n>` | Publish an approved draft now |
+| `spica drafts:schedule --id <id> --version <n> --at <ISO-UTC>` | Schedule an approved draft for a UTC time |
+| `spica drafts:queue --id <id> --version <n>` | Add an approved draft to the next free queue slot |
+| `spica drafts:delete --id <draft_id>` | Delete an unqueued draft |
+| `spica queue` | View configured queue slots and next open times |
+| `spica jobs [--state queued\|published\|failed\|unknown] [--kind <kind>]` | List or filter per-account deliveries, receipts, failure kind and action guidance |
+| `spica jobs:get --id <job_id>` | Inspect one delivery (`state`, `kind`, `action`, `error`, `receipt.url`) |
+| `spica jobs:reschedule --id <job_id> --at <ISO-UTC>` | Move a queued delivery to a new UTC time |
+| `spica jobs:cancel --id <job_id>` | Cancel a queued delivery |
+| `spica jobs:retry --id <job_id>` | Retry a failed delivery (never retries `unknown`) |
+| `spica calendar [--days 14]` | Read local-time calendar, open slots and external events |
+| `spica results [--days 30] [--source all\|spica\|native]` | Read post metrics (byTopic, byPillar, failures), follower growth, short-link clicks, GBP & Search Console (Studio/Pro) |
+| `spica growth [--days 30] [--source all\|spica\|native]` | Read per-brand growth brief: channel stages, health, measured winners and concrete next test (Studio/Pro) |
+| `spica results:sync [--account <id>]` | Trigger whole-account analytics sync (Studio/Pro) |
+| `spica inbox [--status open] [--network bluesky]` | Read comments and Google reviews in the Unified Inbox (Studio/Pro) |
+| `spica inbox:sync [--account <id>]` | Sync fresh comments and Google reviews (Studio/Pro) |
+| `spica inbox:reply --id <item_id> --text "..."` | Post a public reply to a comment or Google review (Studio/Pro) |
+| `spica inbox:replies` | List reusable saved replies (Studio/Pro) |
+| `spica crossposts` / `autoreposts` | List auto-crosspost mirror rules and native auto-repost rules (Studio/Pro) |
+| `spica digest` | Read Weekly Executive Digest settings and latest summary (Studio/Pro) |
+| `spica short-links` / `short-links:create --url <https://...>` | List or create tracked short links `/l/<code>` (Studio/Pro) |
+| `spica links` | List link-in-bio pages, visit/click counts and editor links |
 | `spica campaign-pages list [--campaign-id <id>] [--published]` / `get <id>` | Find existing landing pages or inspect one page and its CTA clicks |
 | `spica campaign-pages save --file ./page.json` | Save a page from JSON. Include its ID for a partial update. Use `campaign-pages save --help` for field flags |
 | `spica campaign-pages launch-kit <id> --post-count 2` | Generate matching social drafts and a tracked link. Use `--no-short-link` to omit the short link |
 | `spica campaign-pages delete <id>` | Remove the specified landing page |
-| `npx github:unbowedgod/spica-post-mcp webhooks` | List configured signed HTTPS webhook endpoints |
-| `npx github:unbowedgod/spica-post-mcp api <METHOD> </v1/...> [--body '{...}']` | Call any of the `/v1/*` routes directly |
-| `npx github:unbowedgod/spica-post-mcp help --json` | Print full machine-readable CLI schema and platform options |
+| `spica webhooks` | List configured signed HTTPS webhook endpoints |
+| `spica api <METHOD> </v1/...> [--body '{...}']` | Call any of the `/v1/*` routes directly |
+| `spica help --json` | Print full machine-readable CLI schema and platform options |
 
 ---
 
@@ -386,7 +402,7 @@ Unknown keys or options sent to the wrong network are refused with a plain error
 
 **Example: multi-network draft with per-platform options (CLI):**
 ```bash
-npx github:unbowedgod/spica-post-mcp post \
+spica post \
   --title "Spring menu launch" \
   --accounts acc_x,acc_li,acc_gbp \
   --text "Our spring menu starts Friday at 8am." \
@@ -427,7 +443,7 @@ npx github:unbowedgod/spica-post-mcp post \
 5. **For sandbox-generated images or files > 3 MB, use `media_upload_link` (or CLI `upload`), never huge base64.**
    In browser chat apps like Claude, `media_upload_link` gives a one-time page (1h for 1 file, or 24h
    for `--multiple` up to 20 files) where the user drops the file or a sandbox PUTs raw bytes cleanly.
-   In terminal/Cursor, `npx github:unbowedgod/spica-post-mcp upload --file ...` sends raw binary bytes
+   In terminal/Cursor, `spica upload --file ...` sends raw binary bytes
    straight to `POST /v1/media`.
 6. **Optimistic locking & idempotency:**
    Draft edits require the latest `version` (409 on conflict: re-read with `drafts_get`). Every
@@ -466,7 +482,7 @@ npx github:unbowedgod/spica-post-mcp post \
      ```
    - Set `options.cover` (whole seconds, Instagram Reels & Pinterest) or upload the custom cover JPEG/PNG and set `options.coverMediaId` (Instagram Reels, Pinterest, LinkedIn, Facebook Pages, YouTube). You can also store a video's preview JPEG and default `coverSeconds` directly over MCP via `media_set_thumbnail` (so `media_view` shows the still image too).
    - If a video draft has no cover yet, `drafts_validate` returns an `ask` prompt naming the fallback cover. Always **show the proposed front thumbnail beside the caption** when asking the user to approve the post so they can confirm both in one reply (or ask for a different frame or image).
-3. Upload media (`npx github:unbowedgod/spica-post-mcp upload --file ./demo.mp4 --alt "..."`) or render branded carousel
+3. Upload media (`spica upload --file ./demo.mp4 --alt "..."`) or render branded carousel
    slides via MCP `templates_render` and inspect them with `media_view`. Tag and organize assets with `media_update` / `media:update`.
 4. *(Studio/Pro)* Create tracked short links (`short-links:create` / `short_links_save`) so clicks are
    attributed per post, even on X and LinkedIn.

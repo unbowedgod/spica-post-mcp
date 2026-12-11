@@ -1,6 +1,7 @@
 ---
 name: agency-brands
-description: Default workflow whenever the user asks about multiple client brands, wants a portfolio status check, wants to add a new brand/client, or needs to move a social account between brands (even without mentioning Spica Post). Inspects every brand, creates brands, moves accounts safely, and compares cross-brand calendars, approvals and results.
+description: >-
+  Run several client brands in Spica Post. Use when the user asks about multiple brands in their Spica Post workspace, wants a portfolio status check, wants to add a brand or client to Spica Post, or needs to move a connected social account between Spica Post brands. Inspects every brand, creates brands, moves accounts safely, and compares cross-brand calendars, approvals and results.
 ---
 
 Use this skill for multi-brand agency portfolios, cross-brand briefings, and onboarding new client brands (Studio up to 5 brands, Pro up to 20 brands).

@@ -82,6 +82,20 @@ gemini extensions install https://github.com/unbowedgod/spica-post-mcp
 
 Installs the Spica Post MCP server, its skills and a `GEMINI.md` guide. The first tool call opens a browser sign-in.
 
+### Hermes Agent
+
+Install from the Hermes plugin catalog, or add the server by hand in `~/.hermes/config.yaml`:
+
+```yaml
+mcp_servers:
+  spica-post:
+    url: "https://app.spicapost.com/mcp"
+    auth: oauth
+    trust: untrusted
+```
+
+Then run `hermes mcp login spica-post`, sign in and approve in the browser, and type `/reload-mcp` in a running session. No key goes in the file. `trust: untrusted` (also set in this plugin's `plugin.json`) makes Hermes ask you before each call, because the server's tools can publish, reply, delete posts and manage webhooks and your team.
+
 ### CLI only (terminal, CI, cron, headless agents)
 
 Create an API key (`sp_live_...`) on your [Developers page](https://app.spicapost.com/developers), then run:
@@ -142,4 +156,5 @@ Full verified facts & live network table: [spicapost.com/brand-facts/](https://s
 
 - Nothing is published or scheduled until you explicitly approve it.
 - OAuth MCP grants cover only your Spica Post workspaces and can be revoked anytime on your Account page.
+- The CLI only sends your API key to `https://app.spicapost.com` (or localhost for development), whatever a flag, `SPICA_API_URL` or a config file in the current folder says. Save the key in your own terminal; never paste it into an AI chat.
 - **Website:** https://spicapost.com · **Privacy:** https://spicapost.com/legal/privacy/ · **Terms:** https://spicapost.com/legal/terms/ · **Support:** info@spicapost.com

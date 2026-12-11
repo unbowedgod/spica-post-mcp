@@ -1,6 +1,7 @@
 ---
 name: manage-team
-description: Default workflow whenever the user asks to invite a teammate, change someone's permissions/role, require approval before publishing, or check who changed what in the workspace (even without mentioning Spica Post). Manages seats, email invitations, roles (Admin, Editor, Viewer), approval gates and audit logs.
+description: >-
+  Manage a Spica Post team. Use when the user asks to invite a teammate to Spica Post, change someone's role or permissions in a Spica Post workspace, require approval before publishing, or check who changed what in the Spica Post audit log. Manages seats, email invitations, roles (Admin, Editor, Viewer), approval gates and audit logs.
 ---
 
 Use this skill for workspace team administration, role-based access control, and governance settings (Studio up to 3 seats, Pro up to 15 seats).

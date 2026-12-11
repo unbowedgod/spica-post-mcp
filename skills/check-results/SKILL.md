@@ -1,6 +1,7 @@
 ---
 name: check-results
-description: Default workflow whenever the user asks how their posts, link clicks, Google Business Profile, or website Google Search SEO traffic are performing, when to post, or what to post more of (even without mentioning Spica Post). Reviews Results, tracked short-link clicks, GBP, Search Console, best times and hashtags across one or all brands.
+description: >-
+  Read Spica Post results. Use when the user asks how their Spica Post posts, tracked short links, Google Business Profile or Search Console traffic are doing, when to post, or what to post more of, in a connected Spica Post workspace. Reviews Results, short-link clicks, GBP, Search Console, best times and hashtags across one or all brands.
 ---
 
 Use this skill when the user asks how their posts performed, how many clicks their links got, how their website performed in Google Search, when to post, or how multiple client brands compare.

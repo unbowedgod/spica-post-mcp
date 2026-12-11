@@ -29,5 +29,14 @@
     "pinterest",
     "threads",
     "google-business-profile"
-  ]
+  ],
+  "extensions": {
+    "com.nousresearch.hermes": {
+      "servers": {
+        "spica-post": {
+          "trust": "untrusted"
+        }
+      }
+    }
+  }
 }
