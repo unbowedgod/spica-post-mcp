@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const VERSION = '1.2.1';
+export const VERSION = '1.2.2';
 const DEFAULT_BASE_URL = 'https://app.spicapost.com';
 const TRUSTED_API_HOST = 'app.spicapost.com';
 const DEVELOPERS_URL = 'https://app.spicapost.com/developers';
@@ -61,6 +61,9 @@ export const HELP_SPEC = Object.freeze({
     { name: 'accounts:resume', flags: ['--account <id>'], description: 'Clear an account queue hold and wake held deliveries.' },
     { name: 'accounts:recent', flags: ['--account <id>'], description: 'Read recent published posts for a connected account.' },
     { name: 'boards', flags: ['--account <id>'], description: 'List boards on a connected Pinterest account.' },
+    { name: 'boards:sections', flags: ['--account <id>', '--board <board_id>'], description: 'List sections inside a connected Pinterest board.' },
+    { name: 'boards:sections:create', flags: ['--account <id>', '--board <board_id>', '--name <text>'], description: 'Create a new section inside a connected Pinterest board.' },
+    { name: 'playlists', flags: ['--account <id>'], description: 'List playlists on a connected YouTube channel.' },
     { name: 'tiktok', flags: ['--account <id>'], description: 'Read posting rules and limits for a connected TikTok account.' },
     { name: 'upload', flags: ['--file <path>', '--name <name>', '--alt <text>'], description: 'Upload a local JPEG, PNG, WebP or MP4 file directly to /v1/media.' },
     { name: 'upload:url', flags: ['--url <https://...>', '--name <name>', '--alt <text>'], description: 'Import a direct public image or video URL into the media library.' },
@@ -94,12 +97,18 @@ export const HELP_SPEC = Object.freeze({
     { name: 'drafts:schedule', flags: ['--id <draft_id>', '--version <n>', '--at <ISO-8601-UTC>', '--idempotency-key <key>'], description: 'Schedule an approved draft for a UTC timestamp.' },
     { name: 'drafts:queue', flags: ['--id <draft_id>', '--version <n>', '--idempotency-key <key>'], description: 'Put an approved draft into the next free queue slot.' },
     { name: 'drafts:delete', flags: ['--id <draft_id>'], description: 'Delete a draft not currently queued.' },
+    { name: 'drafts:carousel-to-stories', flags: ['--id <draft_id>', '--account <id>', '--mode <draft|schedule|queue>', '--at <ISO-8601-UTC>', '--spacing <minutes>', '--idempotency-key <key>'], description: 'Split an Instagram carousel draft into sequential Story drafts or scheduled posts.' },
+    { name: 'media:images-to-pdf', flags: ['--media <id1,id2>', '--title <text>', '--name <file.pdf>', '--folder <id>', '--tags <t1,t2>'], description: 'Combine 1 to 50 uploaded JPEG or PNG images into a LinkedIn PDF carousel.' },
     { name: 'queue', flags: [], description: 'Read configured posting queue slots, next open times and active pacing rules.' },
     { name: 'queue:rules', flags: [], description: 'Read per-brand calendar pacing rules (minGapHours, separateLanguagesByDay, noRepeatDays, avoidBackToBackPillar).' },
     { name: 'queue:rules:set', flags: ['--min-gap-hours <0..168>', '--separate-languages <true|false>', '--no-repeat-days <0..365>', '--avoid-back-to-back-pillar <true|false>'], description: 'Update per-brand calendar pacing rules enforced by queue_add and queue_shuffle.' },
     { name: 'jobs', flags: ['--state <state>', '--kind <failure_kind>', '--network <net>', '--account <id>', '--draft <id>', '--limit <n>'], description: 'List or filter scheduled, published, failed, unknown or cancelled deliveries.' },
     { name: 'jobs:get', flags: ['--id <job_id>'], description: 'Read one delivery and its receipt or error.' },
     { name: 'jobs:reschedule', flags: ['--id <job_id>', '--at <ISO-8601-UTC>'], description: 'Move a queued delivery to a new UTC time.' },
+    { name: 'jobs:pause', flags: ['--id <job_id>'], description: 'Pause a queued delivery so it stays on the calendar without sending.' },
+    { name: 'jobs:resume', flags: ['--id <job_id>', '--at <ISO-8601-UTC>'], description: 'Resume a paused delivery (optionally at a new future UTC time).' },
+    { name: 'jobs:pause-batch', flags: ['--ids <id1,id2>'], description: 'Pause 1 to 20 queued deliveries atomically.' },
+    { name: 'jobs:resume-batch', flags: ['--ids <id1,id2>', '--at <ISO-8601-UTC>'], description: 'Resume 1 to 20 paused deliveries atomically.' },
     { name: 'jobs:cancel', flags: ['--id <job_id>'], description: 'Cancel a queued delivery.' },
     { name: 'jobs:retry', flags: ['--id <job_id>', '--at <ISO-8601-UTC>', '--idempotency-key <key>'], description: 'Retry a failed delivery (never retries unknown deliveries).' },
     { name: 'jobs:fix-retry', flags: ['--id <job_id>', '--text <text>', '--at <ISO-8601-UTC>', '--idempotency-key <key>'], description: 'Edit a failed delivery and queue a fresh retry in one step.' },
@@ -120,6 +129,15 @@ export const HELP_SPEC = Object.freeze({
     { name: 'connect-links', flags: [], description: 'List branded zero-login client connect links (Studio/Pro/Agency).' },
     { name: 'connect-links:create', flags: ['--title <name>', '--client <name>', '--networks <net1,net2>', '--days <1..90>', '--return-url <https://...>'], description: 'Create a branded client connect link for zero-login client account onboarding.' },
     { name: 'connect-links:delete', flags: ['--id <link_id>'], description: 'Revoke a client connect link by id.' },
+    { name: 'upload-links', flags: [], description: 'List branded zero-login client media upload links (/upload/upl_<token>).' },
+    { name: 'upload-links:create', flags: ['--title <name>', '--note <text>', '--folder <id>', '--types <all|images|videos>', '--max-files <1..200>', '--tags <t1,t2>', '--days <1..90>'], description: 'Create a branded zero-login client media upload drop link.' },
+    { name: 'upload-links:delete', flags: ['--id <link_id>'], description: 'Revoke a client media upload link by id.' },
+    { name: 'email-sender', flags: [], description: 'Read custom verified email sender domain status and DNS records (Pro/Agency).' },
+    { name: 'email-sender:set', flags: ['--email <addr>', '--name <display>', '--reply-to <addr>'], description: 'Configure a custom sender email on your own domain (Pro/Agency).' },
+    { name: 'email-sender:verify', flags: [], description: 'Check DNS TXT and SPF records for your custom email sender domain.' },
+    { name: 'email-sender:remove', flags: [], description: 'Remove custom email sender and revert to the default sender.' },
+    { name: 'migrate:preview', flags: ['--file <path.csv>', '--accounts <id1,id2>', '--tz <iana>'], description: 'Preview importing a Buffer, Metricool, Hootsuite, Later, Publer, Post Bridge or custom CSV.' },
+    { name: 'migrate:import', flags: ['--file <path.csv>', '--mode <draft|schedule>', '--accounts <id1,id2>', '--tz <iana>', '--import-media'], description: 'Import up to 50 posts from a competitor CSV as drafts or scheduled posts.' },
     { name: 'portals', flags: [], description: 'List unified branded zero-login client portals (Studio/Pro/Agency).' },
     { name: 'portals:create', flags: ['--title <name>', '--client <name>', '--welcome <note>', '--target-posts <n>', '--target-articles <n>', '--days <1..365>'], description: 'Create a unified branded client portal (/portal/<token>).' },
     { name: 'portals:delete', flags: ['--id <portal_id>'], description: 'Revoke a client portal by id.' },
@@ -144,6 +162,13 @@ export const HELP_SPEC = Object.freeze({
     { name: 'conversion-hooks', flags: [], description: 'List inbound conversion auto-ingest webhooks (Stripe, Calendly, Cal.com, custom).' },
     { name: 'conversion-hooks:create', flags: ['--name <label>', '--source <stripe|calendly|calcom|custom>', '--campaign <id>', '--secret <hmac_secret>'], description: 'Create an inbound conversion webhook URL (/hooks/conversions/<token>).' },
     { name: 'conversion-hooks:delete', flags: ['--id <hook_id>'], description: 'Delete an inbound conversion webhook by id.' },
+    { name: 'review-campaigns', flags: [], description: 'List automated Google Review Request campaigns and send stats.' },
+    { name: 'review-campaigns:get', flags: ['--id <campaign_id>'], description: 'Read one Google Review Request campaign and its tracked short link.' },
+    { name: 'review-campaigns:save', flags: ['--id <campaign_id>', '--name <text>', '--place-id <id>', '--review-url <https://...>', '--location <id>', '--subject <text>', '--message <text>', '--cta-label <text>', '--lang <en|es>', '--stage <stage>', '--tag <tag>', '--cooldown-days <7..365>'], description: 'Create or update an automated Google Review Request campaign.' },
+    { name: 'review-campaigns:delete', flags: ['--id <campaign_id>'], description: 'Delete a Google Review Request campaign by id.' },
+    { name: 'review-campaigns:qr', flags: ['--id <campaign_id>', '--print <true|false>', '--size <128..1024>'], description: 'Generate a brand-colored or print-ready SVG QR code for a review campaign.' },
+    { name: 'review-campaigns:stats', flags: ['--id <campaign_id>'], description: 'Read invites sent, short-link clicks and attributed Google reviews for a review campaign.' },
+    { name: 'review-campaigns:send', flags: ['--id <campaign_id>', '--dry-run <true|false>', '--recipients <json>'], description: 'Send (or dry-run preview) Google Review Request email invitations.' },
     { name: 'evergreen', flags: [], description: 'List evergreen content recycling queues (Studio/Pro/Agency).' },
     { name: 'evergreen:save', flags: ['--name <title>', '--accounts <id1,id2>', '--tag <tag>', '--cadence <days>', '--cooldown <days>', '--mode <queue|draft>'], description: 'Create an evergreen content recycling queue.' },
     { name: 'evergreen:run', flags: ['--id <rule_id>'], description: 'Recycle the next eligible evergreen post immediately.' },
@@ -155,6 +180,7 @@ export const HELP_SPEC = Object.freeze({
     { name: 'rss', flags: [], description: 'List RSS/Atom auto-post feeds and plan caps (Studio/Pro/Agency).' },
     { name: 'rss:add', flags: ['--url <https://...>', '--accounts <id1,id2>', '--name <label>', '--mode <draft|schedule|publish>', '--poll <minutes>', '--delay <minutes>', '--template <text>'], description: 'Watch an RSS or Atom feed and auto-create drafts, scheduled posts or live posts.' },
     { name: 'rss:sync', flags: ['--id <feed_id>'], description: 'Poll one RSS feed (with --id) or all enabled RSS feeds immediately.' },
+    { name: 'rss:items', flags: ['--id <feed_id>', '--query <text>', '--limit <1..50>'], description: 'Browse and filter fetched articles in one saved RSS/Atom feed.' },
     { name: 'rss:delete', flags: ['--id <feed_id>'], description: 'Remove an RSS auto-post feed by id.' },
     { name: 'wordpress', flags: [], description: 'Check connected WordPress site status (Studio/Pro/Agency).' },
     { name: 'wordpress:connect', flags: ['--url <https://...>', '--user <username>', '--password <app-password>', '--status <draft|pending|publish>'], description: 'Connect a self-hosted WordPress site via Application Password.' },
@@ -162,8 +188,29 @@ export const HELP_SPEC = Object.freeze({
     { name: 'wordpress:publish', flags: ['--article <id>', '--title <text>', '--body <markdown>', '--status <draft|pending|publish>', '--categories <1,2>', '--tags <1,2>', '--at <ISO-8601-UTC>'], description: 'Publish a Spica Post article or standalone Markdown post to WordPress.' },
     { name: 'wordpress:disconnect', flags: [], description: 'Disconnect the saved WordPress site from this workspace.' },
     { name: 'digest', flags: [], description: 'Read Weekly Executive Digest settings and latest summary (Studio/Pro).' },
+    { name: 'approvals:sla', flags: ['--days <7|30|90>'], description: 'Read approval SLA turnaround times, deadline compliance and reviewer stats.' },
+    { name: 'compliance', flags: [], description: 'List content compliance guardrail rules and workspace governance settings.' },
+    { name: 'compliance:settings', flags: ['--block-pii <true|false>', '--require-approval-on-warn <true|false>', '--strict-governance <true|false>', '--no-self-approval <true|false>'], description: 'Update workspace content compliance and governance settings.' },
+    { name: 'compliance:rules:save', flags: ['--id <rule_id>', '--name <text>', '--kind <keyword|regex|blocked_domain|disclosure|pii>', '--action <block|warn|require_approval>', '--pattern <text>', '--trigger-pattern <text>', '--required-text <text>', '--networks <net1,net2>', '--message <text>', '--enabled <true|false>'], description: 'Create or update a deterministic content compliance guardrail rule.' },
+    { name: 'compliance:rules:delete', flags: ['--id <rule_id>'], description: 'Delete a content compliance guardrail rule by id.' },
+    { name: 'compliance:check', flags: ['--text <text>', '--network <net>', '--variants <json>'], description: 'Dry-run post text or draft variants against compliance guardrails and PII detectors.' },
+    { name: 'crisis', flags: [], description: 'Check Emergency Crisis Freeze status and paused job count.' },
+    { name: 'crisis:freeze', flags: ['--reason <text>'], description: 'Activate Emergency Crisis Freeze to pause all queued posts and automations.' },
+    { name: 'crisis:resume', flags: ['--resume-paused-jobs <true|false>'], description: 'Lift Emergency Crisis Freeze and optionally resume frozen queued posts.' },
+    { name: 'revisions', flags: ['--kind <draft|article>', '--id <item_id>'], description: 'List immutable historical revisions of a social draft or blog article.' },
+    { name: 'revisions:get', flags: ['--kind <draft|article>', '--id <item_id>', '--version <n>'], description: 'Read one immutable snapshot of a draft or blog article revision.' },
+    { name: 'revisions:diff', flags: ['--kind <draft|article>', '--id <item_id>', '--from <n>', '--to <n>'], description: 'Compute a word-level diff between two immutable revisions.' },
+    { name: 'revisions:rollback', flags: ['--kind <draft|article>', '--id <item_id>', '--version <n>', '--note <text>'], description: 'Restore a draft or article to a prior immutable revision as a new version.' },
+    { name: 'sso', flags: [], description: 'Read Enterprise OIDC SSO configuration and domain verification status.' },
+    { name: 'sso:save', flags: ['--provider <okta|entra|google_workspace|auth0|onelogin|custom_oidc>', '--issuer <https://...>', '--client-id <id>', '--client-secret <secret>', '--domain <domain>', '--enforce-sso <true|false>', '--jit <true|false>', '--jit-role <editor|viewer>', '--enabled <true|false>'], description: 'Configure or update Enterprise OIDC Single Sign-On (Agency plan).' },
+    { name: 'sso:verify-domain', flags: [], description: 'Check live DNS TXT record (_spica-sso.<domain>) for Enterprise SSO verification.' },
+    { name: 'sso:remove', flags: [], description: 'Remove Enterprise OIDC SSO configuration for this workspace.' },
+    { name: 'security:policy', flags: [], description: 'Read enterprise security policy: IP allowlist, session max hours and API key expiry.' },
+    { name: 'security:policy:set', flags: ['--ip-allowlist <cidr1,cidr2>', '--ip-allowlist-enabled <true|false>', '--session-max-hours <1..720>', '--require-api-key-expiry <true|false>', '--api-key-max-days <1..365>'], description: 'Update enterprise security policy settings (Agency plan).' },
+    { name: 'audit:verify', flags: [], description: 'Cryptographically verify the SHA-256 hash-chained audit log end-to-end.' },
+    { name: 'audit:siem', flags: ['--format <jsonl|splunk_hec|datadog|cef>', '--category <cat>', '--q <text>', '--from <ISO-UTC>', '--to <ISO-UTC>', '--limit <1..500>'], description: 'Export workspace audit log entries for SIEM ingestion (JSONL, Splunk HEC, Datadog, CEF).' },
     { name: 'webhooks', flags: [], description: 'List configured signed HTTPS webhook endpoints.' },
-    { name: 'api', flags: ['<METHOD>', '<path>', '--body <json>'], description: 'Call any of the 166 /v1 REST routes directly.' },
+    { name: 'api', flags: ['<METHOD>', '<path>', '--body <json>'], description: 'Call any /v1 REST route directly.' },
     { name: 'help', flags: ['--json'], description: 'Show commands, flags and platform options (pass --json for machine-readable output).' },
   ],
   platformOptions: {
@@ -190,19 +237,26 @@ export const HELP_SPEC = Object.freeze({
     },
     linkedin: {
       firstReply: 'string <= 1250 chars (first comment posted right after; ideal for links)',
+      poll: '{ question: string (1..140), options: string[] (2..4, 1..30 chars), duration?: "ONE_DAY"|"THREE_DAYS"|"ONE_WEEK"|"TWO_WEEKS" } (cannot combine with media)',
     },
     facebook: {
       kind: '"post" | "story" (story = 1 photo/video, empty text)',
+      reel: 'boolean (true publishes 1 MP4 video as a Facebook Page Reel; not on a story)',
       firstReply: 'string <= 2200 chars (first comment posted right after; not on a story)',
     },
     youtube: {
       visibility: '"public" | "unlisted" | "private" (first line of text is video title <= 100 chars)',
+      categoryId: 'string ("1".."44" YouTube video category id)',
+      tags: 'string[] (1 to 30 keyword tags, <= 500 combined chars, no < or >)',
       videoTags: 'string[] (1 to 30 keyword tags, <= 500 combined chars, no < or >)',
+      playlistId: 'string (YouTube playlist id from playlists)',
+      thumbnailMediaId: 'string (media id of a PNG or JPEG <= 2 MB custom thumbnail)',
       containsSyntheticMedia: 'boolean (declare altered or AI-generated content)',
       publishAt: 'future ISO 8601 timestamp for native YouTube scheduled publishing (sets privacy to private until then)',
     },
     pinterest: {
       board: 'string (board name or id from boards)',
+      boardSectionId: 'string (numeric board section id from boards:sections)',
       link: 'string (https:// URL)',
       cover: 'integer seconds into video (first line of text is pin title <= 100 chars)',
     },
@@ -428,6 +482,20 @@ function requireIntFlag(flags, name) {
   return n;
 }
 
+function parseBoolFlag(val, flagName) {
+  if (val === true || val === 'true') return true;
+  if (val === false || val === 'false') return false;
+  throw new CliError(`--${flagName} must be true or false.`, { code: 'invalid_arguments' });
+}
+
+function parseIntRangeFlag(val, flagName, min, max) {
+  const n = Number(val);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new CliError(`--${flagName} must be an integer from ${min} to ${max}.`, { code: 'invalid_arguments' });
+  }
+  return n;
+}
+
 function buildQuery(params) {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
@@ -627,7 +695,7 @@ export async function runCli(
   const emit = (val) => stdout(typeof val === 'string' ? val : JSON.stringify(val, null, compact ? 0 : 2));
 
   try {
-    if (flags.version) {
+    if (flags.version === true && positionals.length === 0) {
       emit({ name: 'spica-cli', version: VERSION });
       return 0;
     }
@@ -744,6 +812,27 @@ export async function runCli(
       case 'boards': {
         const accountId = encodeURIComponent(requireFlag(flags, 'account'));
         emit(await req('GET', `/v1/accounts/${accountId}/boards`));
+        return 0;
+      }
+
+      case 'boards:sections': {
+        const accountId = encodeURIComponent(requireFlag(flags, 'account'));
+        const boardId = encodeURIComponent(requireFlag(flags, 'board'));
+        emit(await req('GET', `/v1/accounts/${accountId}/boards/${boardId}/sections`));
+        return 0;
+      }
+
+      case 'boards:sections:create': {
+        const accountId = encodeURIComponent(requireFlag(flags, 'account'));
+        const boardId = encodeURIComponent(requireFlag(flags, 'board'));
+        const name = requireFlag(flags, 'name');
+        emit(await req('POST', `/v1/accounts/${accountId}/boards/${boardId}/sections`, { body: { name } }));
+        return 0;
+      }
+
+      case 'playlists': {
+        const accountId = encodeURIComponent(requireFlag(flags, 'account'));
+        emit(await req('GET', `/v1/accounts/${accountId}/playlists`));
         return 0;
       }
 
@@ -1040,30 +1129,17 @@ export async function runCli(
 
       case 'queue:rules:set': {
         const body = {};
-        const parseBool = (val, flagName) => {
-          if (val === true || val === 'true') return true;
-          if (val === false || val === 'false') return false;
-          throw new CliError(`--${flagName} must be true or false.`, { code: 'invalid_arguments' });
-        };
         if (flags['min-gap-hours'] !== undefined) {
-          const n = Number(flags['min-gap-hours']);
-          if (!Number.isInteger(n) || n < 0 || n > 168) {
-            throw new CliError('--min-gap-hours must be an integer from 0 to 168.', { code: 'invalid_arguments' });
-          }
-          body.minGapHours = n;
+          body.minGapHours = parseIntRangeFlag(flags['min-gap-hours'], 'min-gap-hours', 0, 168);
         }
         if (flags['no-repeat-days'] !== undefined) {
-          const n = Number(flags['no-repeat-days']);
-          if (!Number.isInteger(n) || n < 0 || n > 365) {
-            throw new CliError('--no-repeat-days must be an integer from 0 to 365.', { code: 'invalid_arguments' });
-          }
-          body.noRepeatDays = n;
+          body.noRepeatDays = parseIntRangeFlag(flags['no-repeat-days'], 'no-repeat-days', 0, 365);
         }
         if (flags['separate-languages'] !== undefined) {
-          body.separateLanguagesByDay = parseBool(flags['separate-languages'], 'separate-languages');
+          body.separateLanguagesByDay = parseBoolFlag(flags['separate-languages'], 'separate-languages');
         }
         if (flags['avoid-back-to-back-pillar'] !== undefined) {
-          body.avoidBackToBackPillar = parseBool(flags['avoid-back-to-back-pillar'], 'avoid-back-to-back-pillar');
+          body.avoidBackToBackPillar = parseBoolFlag(flags['avoid-back-to-back-pillar'], 'avoid-back-to-back-pillar');
         }
         if (!Object.keys(body).length) {
           throw new CliError(
@@ -1103,6 +1179,135 @@ export async function runCli(
         const id = encodeURIComponent(requireFlag(flags, 'id'));
         const scheduledAt = requireFlag(flags, 'at');
         emit(await req('POST', `/v1/jobs/${id}/reschedule`, { body: { scheduledAt } }));
+        return 0;
+      }
+
+      case 'jobs:pause': {
+        const id = encodeURIComponent(requireFlag(flags, 'id'));
+        emit(await req('POST', `/v1/jobs/${id}/pause`, { body: {} }));
+        return 0;
+      }
+
+      case 'jobs:resume': {
+        const id = encodeURIComponent(requireFlag(flags, 'id'));
+        const body = typeof flags.at === 'string' && flags.at.trim() ? { scheduledAt: flags.at.trim() } : {};
+        emit(await req('POST', `/v1/jobs/${id}/resume`, { body }));
+        return 0;
+      }
+
+      case 'jobs:pause-batch': {
+        const ids = splitList(requireFlag(flags, 'ids'));
+        emit(await req('POST', '/v1/jobs/pause-batch', { body: { ids } }));
+        return 0;
+      }
+
+      case 'jobs:resume-batch': {
+        const ids = splitList(requireFlag(flags, 'ids'));
+        const body = { ids, ...(typeof flags.at === 'string' && flags.at.trim() ? { scheduledAt: flags.at.trim() } : {}) };
+        emit(await req('POST', '/v1/jobs/resume-batch', { body }));
+        return 0;
+      }
+
+      case 'drafts:carousel-to-stories': {
+        const id = encodeURIComponent(requireFlag(flags, 'id'));
+        const mode = typeof flags.mode === 'string' && flags.mode.trim() ? flags.mode.trim() : 'draft';
+        const body = {
+          mode,
+          ...(typeof flags.account === 'string' && flags.account.trim() ? { accountId: flags.account.trim() } : {}),
+          ...(typeof flags.at === 'string' && flags.at.trim() ? { scheduledAt: flags.at.trim() } : {}),
+          ...(flags.spacing !== undefined ? { spacingMinutes: Number(flags.spacing) } : {}),
+          ...(mode === 'schedule' || mode === 'queue'
+            ? { idempotencyKey: (typeof flags['idempotency-key'] === 'string' && flags['idempotency-key'].trim()) || randomUUID() }
+            : {}),
+        };
+        emit(await req('POST', `/v1/drafts/${id}/carousel-to-stories`, { body }));
+        return 0;
+      }
+
+      case 'media:images-to-pdf': {
+        const mediaIds = splitList(requireFlag(flags, 'media'));
+        const body = {
+          mediaIds,
+          ...(typeof flags.title === 'string' && flags.title.trim() ? { title: flags.title.trim() } : {}),
+          ...(typeof flags.name === 'string' && flags.name.trim() ? { name: flags.name.trim() } : {}),
+          ...(typeof flags.folder === 'string' && flags.folder.trim() ? { folderId: flags.folder.trim() } : {}),
+          ...(typeof flags.tags === 'string' && flags.tags.trim() ? { tags: splitList(flags.tags) } : {}),
+        };
+        emit(await req('POST', '/v1/media/images-to-pdf', { body }));
+        return 0;
+      }
+
+      case 'upload-links':
+        emit(await req('GET', '/v1/upload-links'));
+        return 0;
+
+      case 'upload-links:create': {
+        const body = {
+          title: requireFlag(flags, 'title'),
+          ...(typeof flags.note === 'string' && flags.note.trim() ? { note: flags.note.trim() } : {}),
+          ...(typeof flags.folder === 'string' && flags.folder.trim() ? { folderId: flags.folder.trim() } : {}),
+          ...(typeof flags.types === 'string' && flags.types.trim() ? { allowedTypes: flags.types.trim() } : {}),
+          ...(flags['max-files'] !== undefined ? { maxFiles: Number(flags['max-files']) } : {}),
+          ...(typeof flags.tags === 'string' && flags.tags.trim() ? { tags: splitList(flags.tags) } : {}),
+          ...(flags.days !== undefined ? { expiresInDays: Number(flags.days) } : {}),
+        };
+        emit(await req('POST', '/v1/upload-links', { body }));
+        return 0;
+      }
+
+      case 'upload-links:delete': {
+        const id = encodeURIComponent(requireFlag(flags, 'id'));
+        emit(await req('DELETE', `/v1/upload-links/${id}`));
+        return 0;
+      }
+
+      case 'email-sender':
+        emit(await req('GET', '/v1/email-sender'));
+        return 0;
+
+      case 'email-sender:set': {
+        const body = {
+          fromEmail: requireFlag(flags, 'email'),
+          ...(typeof flags.name === 'string' && flags.name.trim() ? { fromName: flags.name.trim() } : {}),
+          ...(typeof flags['reply-to'] === 'string' && flags['reply-to'].trim() ? { replyTo: flags['reply-to'].trim() } : {}),
+        };
+        emit(await req('PUT', '/v1/email-sender', { body }));
+        return 0;
+      }
+
+      case 'email-sender:verify':
+        emit(await req('POST', '/v1/email-sender/verify', { body: {} }));
+        return 0;
+
+      case 'email-sender:remove':
+        emit(await req('DELETE', '/v1/email-sender'));
+        return 0;
+
+      case 'migrate:preview': {
+        const csv = fs.readFileSync(path.resolve(cwd, requireFlag(flags, 'file')), 'utf8');
+        const body = {
+          csv,
+          ...(typeof flags.accounts === 'string' && flags.accounts.trim()
+            ? { accountIds: flags.accounts.split(',').map((s) => s.trim()).filter(Boolean) }
+            : {}),
+          ...(typeof flags.tz === 'string' && flags.tz.trim() ? { timeZone: flags.tz.trim() } : {}),
+        };
+        emit(await req('POST', '/v1/migrate/preview', { body }));
+        return 0;
+      }
+
+      case 'migrate:import': {
+        const csv = fs.readFileSync(path.resolve(cwd, requireFlag(flags, 'file')), 'utf8');
+        const body = {
+          csv,
+          mode: flags.mode === 'schedule' ? 'schedule' : 'draft',
+          ...(typeof flags.accounts === 'string' && flags.accounts.trim()
+            ? { accountIds: flags.accounts.split(',').map((s) => s.trim()).filter(Boolean) }
+            : {}),
+          ...(typeof flags.tz === 'string' && flags.tz.trim() ? { timeZone: flags.tz.trim() } : {}),
+          ...(flags['import-media'] ? { importMedia: true } : {}),
+        };
+        emit(await req('POST', '/v1/migrate/import', { body }));
         return 0;
       }
 
@@ -1416,6 +1621,82 @@ export async function runCli(
         return 0;
       }
 
+      case 'review-campaigns':
+        emit(await req('GET', '/v1/review-campaigns'));
+        return 0;
+
+      case 'review-campaigns:get': {
+        const id = encodeURIComponent(requireFlag(flags, 'id'));
+        emit(await req('GET', `/v1/review-campaigns/${id}`));
+        return 0;
+      }
+
+      case 'review-campaigns:save': {
+        const existingId = typeof flags.id === 'string' && flags.id.trim() ? encodeURIComponent(flags.id.trim()) : null;
+        const body = {};
+        if (typeof flags.name === 'string' && flags.name.trim()) body.name = flags.name.trim();
+        if (typeof flags['place-id'] === 'string' && flags['place-id'].trim()) body.placeId = flags['place-id'].trim();
+        if (typeof flags['review-url'] === 'string' && flags['review-url'].trim()) body.reviewUrl = flags['review-url'].trim();
+        if (typeof flags.location === 'string') body.locationId = flags.location.trim() || null;
+        if (typeof flags.subject === 'string' && flags.subject.trim()) body.subject = flags.subject.trim();
+        if (typeof flags.message === 'string' && flags.message.trim()) body.message = flags.message.trim();
+        if (typeof flags['cta-label'] === 'string' && flags['cta-label'].trim()) body.ctaLabel = flags['cta-label'].trim();
+        if (typeof flags.lang === 'string' && flags.lang.trim()) body.lang = flags.lang.trim();
+        if (typeof flags.stage === 'string' || typeof flags.tag === 'string') {
+          body.segment = {
+            ...(typeof flags.stage === 'string' ? { stage: flags.stage.trim() || null } : {}),
+            ...(typeof flags.tag === 'string' ? { tag: flags.tag.trim() || null } : {}),
+          };
+        }
+        if (flags['cooldown-days'] !== undefined) {
+          body.cooldownDays = parseIntRangeFlag(flags['cooldown-days'], 'cooldown-days', 7, 365);
+        }
+        if (!Object.keys(body).length) {
+          throw new CliError('Provide at least one review campaign field (e.g. --name, --place-id, --review-url).', {
+            code: 'missing_flag',
+          });
+        }
+        emit(await req(existingId ? 'PUT' : 'POST', existingId ? `/v1/review-campaigns/${existingId}` : '/v1/review-campaigns', { body }));
+        return 0;
+      }
+
+      case 'review-campaigns:delete': {
+        const id = encodeURIComponent(requireFlag(flags, 'id'));
+        emit(await req('DELETE', `/v1/review-campaigns/${id}`));
+        return 0;
+      }
+
+      case 'review-campaigns:qr': {
+        const id = encodeURIComponent(requireFlag(flags, 'id'));
+        const qs = buildQuery({
+          print: flags.print !== undefined ? parseBoolFlag(flags.print, 'print') : undefined,
+          size: flags.size !== undefined ? parseIntRangeFlag(flags.size, 'size', 128, 1024) : undefined,
+        });
+        emit(await req('GET', `/v1/review-campaigns/${id}/qr${qs}`));
+        return 0;
+      }
+
+      case 'review-campaigns:stats': {
+        const id = encodeURIComponent(requireFlag(flags, 'id'));
+        emit(await req('GET', `/v1/review-campaigns/${id}/stats`));
+        return 0;
+      }
+
+      case 'review-campaigns:send': {
+        const id = encodeURIComponent(requireFlag(flags, 'id'));
+        const body = {};
+        if (flags['dry-run'] !== undefined) body.dryRun = parseBoolFlag(flags['dry-run'], 'dry-run');
+        if (typeof flags.recipients === 'string') {
+          const parsed = parseJsonFlag(flags.recipients, 'recipients');
+          if (!Array.isArray(parsed) || !parsed.length) {
+            throw new CliError('--recipients must be a non-empty JSON array.', { code: 'invalid_argument' });
+          }
+          body.recipients = parsed;
+        }
+        emit(await req('POST', `/v1/review-campaigns/${id}/send`, { body }));
+        return 0;
+      }
+
       case 'evergreen':
         emit(await req('GET', '/v1/evergreen'));
         return 0;
@@ -1500,6 +1781,16 @@ export async function runCli(
         return 0;
       }
 
+      case 'rss:items': {
+        const id = encodeURIComponent(requireFlag(flags, 'id'));
+        const qs = buildQuery({
+          query: typeof flags.query === 'string' ? flags.query : undefined,
+          limit: typeof flags.limit === 'string' ? flags.limit : undefined,
+        });
+        emit(await req('GET', `/v1/rss-feeds/${id}/items${qs}`));
+        return 0;
+      }
+
       case 'rss:delete': {
         const id = encodeURIComponent(requireFlag(flags, 'id'));
         emit(await req('DELETE', `/v1/rss-feeds/${id}`));
@@ -1558,6 +1849,228 @@ export async function runCli(
       case 'digest':
         emit(await req('GET', '/v1/digest'));
         return 0;
+
+      case 'approvals:sla': {
+        const qs = buildQuery({
+          days: flags.days !== undefined ? parseIntRangeFlag(flags.days, 'days', 7, 90) : undefined,
+        });
+        emit(await req('GET', `/v1/approvals/sla${qs}`));
+        return 0;
+      }
+
+      case 'compliance':
+        emit(await req('GET', '/v1/compliance'));
+        return 0;
+
+      case 'compliance:settings': {
+        const body = {};
+        if (flags['block-pii'] !== undefined) body.blockPii = parseBoolFlag(flags['block-pii'], 'block-pii');
+        if (flags['require-approval-on-warn'] !== undefined) {
+          body.requireApprovalOnWarn = parseBoolFlag(flags['require-approval-on-warn'], 'require-approval-on-warn');
+        }
+        if (flags['strict-governance'] !== undefined) {
+          body.strictGovernance = parseBoolFlag(flags['strict-governance'], 'strict-governance');
+        }
+        if (flags['no-self-approval'] !== undefined) {
+          body.noSelfApproval = parseBoolFlag(flags['no-self-approval'], 'no-self-approval');
+        }
+        if (!Object.keys(body).length) {
+          throw new CliError(
+            'Pass at least one flag: --block-pii, --require-approval-on-warn, --strict-governance or --no-self-approval.',
+            { code: 'missing_flag' },
+          );
+        }
+        emit(await req('PUT', '/v1/compliance/settings', { body }));
+        return 0;
+      }
+
+      case 'compliance:rules:save': {
+        const existingId = typeof flags.id === 'string' && flags.id.trim() ? encodeURIComponent(flags.id.trim()) : null;
+        const body = {};
+        if (typeof flags.name === 'string' && flags.name.trim()) body.name = flags.name.trim();
+        if (typeof flags.kind === 'string' && flags.kind.trim()) body.kind = flags.kind.trim();
+        if (typeof flags.action === 'string' && flags.action.trim()) body.action = flags.action.trim();
+        if (typeof flags.pattern === 'string') body.pattern = flags.pattern;
+        if (typeof flags['trigger-pattern'] === 'string') body.triggerPattern = flags['trigger-pattern'].trim() || null;
+        if (typeof flags['required-text'] === 'string') body.requiredText = flags['required-text'].trim() || null;
+        if (typeof flags.networks === 'string') body.networks = splitList(flags.networks);
+        if (typeof flags.message === 'string') body.message = flags.message.trim() || null;
+        if (flags.enabled !== undefined) body.enabled = parseBoolFlag(flags.enabled, 'enabled');
+        if (!Object.keys(body).length) {
+          throw new CliError('Provide at least one compliance rule field (e.g. --name, --kind, --action, --pattern).', {
+            code: 'missing_flag',
+          });
+        }
+        emit(await req(existingId ? 'PUT' : 'POST', existingId ? `/v1/compliance/rules/${existingId}` : '/v1/compliance/rules', { body }));
+        return 0;
+      }
+
+      case 'compliance:rules:delete': {
+        const id = encodeURIComponent(requireFlag(flags, 'id'));
+        emit(await req('DELETE', `/v1/compliance/rules/${id}`));
+        return 0;
+      }
+
+      case 'compliance:check': {
+        const body = {};
+        if (typeof flags.text === 'string') body.text = flags.text;
+        if (typeof flags.network === 'string' && flags.network.trim()) body.network = flags.network.trim();
+        if (typeof flags.variants === 'string') {
+          const parsed = parseJsonFlag(flags.variants, 'variants');
+          if (!Array.isArray(parsed)) {
+            throw new CliError('--variants must be a JSON array.', { code: 'invalid_argument' });
+          }
+          body.variants = parsed;
+        }
+        if (body.text === undefined && body.variants === undefined) {
+          throw new CliError('Provide --text or --variants.', { code: 'missing_flag' });
+        }
+        emit(await req('POST', '/v1/compliance/check', { body }));
+        return 0;
+      }
+
+      case 'crisis':
+        emit(await req('GET', '/v1/crisis'));
+        return 0;
+
+      case 'crisis:freeze': {
+        const body = typeof flags.reason === 'string' && flags.reason.trim() ? { reason: flags.reason.trim() } : {};
+        emit(await req('POST', '/v1/crisis/freeze', { body }));
+        return 0;
+      }
+
+      case 'crisis:resume': {
+        const body = {};
+        if (flags['resume-paused-jobs'] !== undefined) {
+          body.resumePausedJobs = parseBoolFlag(flags['resume-paused-jobs'], 'resume-paused-jobs');
+        }
+        emit(await req('POST', '/v1/crisis/resume', { body }));
+        return 0;
+      }
+
+      case 'revisions': {
+        const kind = requireFlag(flags, 'kind');
+        if (!['draft', 'article'].includes(kind)) {
+          throw new CliError('--kind must be draft or article.', { code: 'invalid_arguments' });
+        }
+        const itemId = encodeURIComponent(requireFlag(flags, 'id'));
+        emit(await req('GET', `/v1/revisions/${encodeURIComponent(kind)}/${itemId}`));
+        return 0;
+      }
+
+      case 'revisions:get': {
+        const kind = requireFlag(flags, 'kind');
+        if (!['draft', 'article'].includes(kind)) {
+          throw new CliError('--kind must be draft or article.', { code: 'invalid_arguments' });
+        }
+        const itemId = encodeURIComponent(requireFlag(flags, 'id'));
+        const version = requireIntFlag(flags, 'version');
+        emit(await req('GET', `/v1/revisions/${encodeURIComponent(kind)}/${itemId}/${version}`));
+        return 0;
+      }
+
+      case 'revisions:diff': {
+        const kind = requireFlag(flags, 'kind');
+        if (!['draft', 'article'].includes(kind)) {
+          throw new CliError('--kind must be draft or article.', { code: 'invalid_arguments' });
+        }
+        const itemId = encodeURIComponent(requireFlag(flags, 'id'));
+        const fromVersion = requireIntFlag(flags, 'from');
+        const toVersion = requireIntFlag(flags, 'to');
+        const qs = buildQuery({ fromVersion, toVersion });
+        emit(await req('GET', `/v1/revisions/${encodeURIComponent(kind)}/${itemId}/diff${qs}`));
+        return 0;
+      }
+
+      case 'revisions:rollback': {
+        const kind = requireFlag(flags, 'kind');
+        if (!['draft', 'article'].includes(kind)) {
+          throw new CliError('--kind must be draft or article.', { code: 'invalid_arguments' });
+        }
+        const itemId = encodeURIComponent(requireFlag(flags, 'id'));
+        const version = requireIntFlag(flags, 'version');
+        const body = typeof flags.note === 'string' && flags.note.trim() ? { note: flags.note.trim() } : {};
+        emit(await req('POST', `/v1/revisions/${encodeURIComponent(kind)}/${itemId}/${version}/rollback`, { body }));
+        return 0;
+      }
+
+      case 'sso':
+        emit(await req('GET', '/v1/sso'));
+        return 0;
+
+      case 'sso:save': {
+        const body = {};
+        if (typeof flags.provider === 'string' && flags.provider.trim()) body.provider = flags.provider.trim();
+        if (typeof flags.issuer === 'string' && flags.issuer.trim()) body.issuer = flags.issuer.trim();
+        if (typeof flags['client-id'] === 'string' && flags['client-id'].trim()) body.clientId = flags['client-id'].trim();
+        if (typeof flags['client-secret'] === 'string') body.clientSecret = flags['client-secret'].trim() || null;
+        if (typeof flags.domain === 'string' && flags.domain.trim()) body.domain = flags.domain.trim();
+        if (flags['enforce-sso'] !== undefined) body.enforceSso = parseBoolFlag(flags['enforce-sso'], 'enforce-sso');
+        if (flags.jit !== undefined) body.jitEnabled = parseBoolFlag(flags.jit, 'jit');
+        if (typeof flags['jit-role'] === 'string' && flags['jit-role'].trim()) body.jitDefaultRole = flags['jit-role'].trim();
+        if (flags.enabled !== undefined) body.enabled = parseBoolFlag(flags.enabled, 'enabled');
+        if (!Object.keys(body).length) {
+          throw new CliError('Provide at least one SSO setting (e.g. --provider, --issuer, --client-id, --domain).', {
+            code: 'missing_flag',
+          });
+        }
+        emit(await req('PUT', '/v1/sso', { body }));
+        return 0;
+      }
+
+      case 'sso:verify-domain':
+        emit(await req('POST', '/v1/sso/verify-domain', { body: {} }));
+        return 0;
+
+      case 'sso:remove':
+        emit(await req('DELETE', '/v1/sso'));
+        return 0;
+
+      case 'security:policy':
+        emit(await req('GET', '/v1/security/policy'));
+        return 0;
+
+      case 'security:policy:set': {
+        const body = {};
+        if (typeof flags['ip-allowlist'] === 'string') body.ipAllowlist = splitList(flags['ip-allowlist']);
+        if (flags['ip-allowlist-enabled'] !== undefined) {
+          body.ipAllowlistEnabled = parseBoolFlag(flags['ip-allowlist-enabled'], 'ip-allowlist-enabled');
+        }
+        if (flags['session-max-hours'] !== undefined) {
+          body.sessionMaxHours = parseIntRangeFlag(flags['session-max-hours'], 'session-max-hours', 1, 720);
+        }
+        if (flags['require-api-key-expiry'] !== undefined) {
+          body.requireApiKeyExpiry = parseBoolFlag(flags['require-api-key-expiry'], 'require-api-key-expiry');
+        }
+        if (flags['api-key-max-days'] !== undefined) {
+          body.apiKeyMaxDays = parseIntRangeFlag(flags['api-key-max-days'], 'api-key-max-days', 1, 365);
+        }
+        if (!Object.keys(body).length) {
+          throw new CliError(
+            'Pass at least one flag: --ip-allowlist, --ip-allowlist-enabled, --session-max-hours, --require-api-key-expiry or --api-key-max-days.',
+            { code: 'missing_flag' },
+          );
+        }
+        emit(await req('PUT', '/v1/security/policy', { body }));
+        return 0;
+      }
+
+      case 'audit:verify':
+        emit(await req('GET', '/v1/audit/verify'));
+        return 0;
+
+      case 'audit:siem': {
+        const qs = buildQuery({
+          format: typeof flags.format === 'string' && flags.format.trim() ? flags.format.trim() : undefined,
+          category: typeof flags.category === 'string' && flags.category.trim() ? flags.category.trim() : undefined,
+          q: typeof flags.q === 'string' && flags.q.trim() ? flags.q.trim() : undefined,
+          from: typeof flags.from === 'string' && flags.from.trim() ? flags.from.trim() : undefined,
+          to: typeof flags.to === 'string' && flags.to.trim() ? flags.to.trim() : undefined,
+          limit: flags.limit !== undefined ? parseIntRangeFlag(flags.limit, 'limit', 1, 500) : undefined,
+        });
+        emit(await req('GET', `/v1/audit/siem${qs}`));
+        return 0;
+      }
 
       case 'webhooks':
         emit(await req('GET', '/v1/webhooks'));
